@@ -20,7 +20,7 @@ __metaclass__ = type
 
 from unittest.mock import ANY, Mock, patch
 
-from catalystcentersdk.exceptions import ApiError
+from catalystcentersdk.exceptions import ApiError, catalystcentersdkException
 from requests import Response
 from requests.exceptions import ReadTimeout
 
@@ -1372,7 +1372,7 @@ numbers, periods, underscores, and hyphens.",
 class TestUserUpdateFailures(TestCatalystModule):
     module = user_role_workflow_manager
 
-    def assert_update_failure(self, error, expected_detail):
+    def assert_update_failure(self, update_side_effect, expected_detail):
         api = Mock()
         user_and_roles = api.user_and_roles
         user_and_roles.get_users_api.return_value = {
@@ -1392,7 +1392,7 @@ class TestUserUpdateFailures(TestCatalystModule):
         user_and_roles.get_roles_api.return_value = {
             "response": {"roles": [{"name": "observer-role", "roleId": "role-id"}]}
         }
-        user_and_roles.update_user_api.side_effect = error
+        user_and_roles.update_user_api.side_effect = update_side_effect
         set_module_args(
             dict(
                 catalystcenter_host="192.0.2.10",
@@ -1431,3 +1431,12 @@ class TestUserUpdateFailures(TestCatalystModule):
             ReadTimeout("Read timed out with Authorization: Bearer <token>"),
             "The request timed out.",
         )
+
+    def test_update_user_sdk_wrapped_timeout(self):
+        def raise_sdk_timeout(**kwargs):
+            try:
+                raise ReadTimeout("Read timed out with Authorization: Bearer <token>")
+            except ReadTimeout as error:
+                raise catalystcentersdkException("Socket error {0}".format(error))
+
+        self.assert_update_failure(raise_sdk_timeout, "The request timed out.")

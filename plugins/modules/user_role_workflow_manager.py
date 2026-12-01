@@ -3971,17 +3971,26 @@ class UserandRole(CatalystCenterBase):
                 params=user_params,
             )
         except Exception as error:
-            # The SDK wrapper raises a plain Exception with the SDK error as its context.
-            if error.__class__ is Exception:
-                error = error.__cause__ or error.__context__ or error
+            current_error = error
+            fallback_error = error
+            detail = None
+            # Both the SDK and _exec() can wrap the original transport error.
+            for _depth in range(5):
+                status_code = getattr(current_error, "status_code", None)
+                if isinstance(status_code, int) and 100 <= status_code <= 599:
+                    detail = "The API returned HTTP {0:d}.".format(status_code)
+                    break
+                if isinstance(current_error, (RequestsTimeout, TimeoutError)):
+                    detail = "The request timed out."
+                    break
+                if fallback_error.__class__ is Exception:
+                    fallback_error = current_error
+                current_error = current_error.__cause__ or current_error.__context__
+                if current_error is None:
+                    break
 
-            status_code = getattr(error, "status_code", None)
-            if isinstance(status_code, int) and 100 <= status_code <= 599:
-                detail = "The API returned HTTP {0:d}.".format(status_code)
-            elif isinstance(error, (RequestsTimeout, TimeoutError)):
-                detail = "The request timed out."
-            else:
-                detail = "Unexpected error ({0}).".format(type(error).__name__)
+            if detail is None:
+                detail = "Unexpected error ({0}).".format(type(fallback_error).__name__)
 
             error_message = "Failed to update user '{0}' in Catalyst Center. {1}".format(
                 username, detail
