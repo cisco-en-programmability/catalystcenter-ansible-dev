@@ -135,6 +135,10 @@
     - switch_refresh_sda_fabric_border_lan_automation_enabled | bool
   no_log: true
 
+- name: Wait until LAN Automation is inactive before border inventory changes
+  ansible.builtin.include_tasks: wait_for_lan_automation.yml
+  when: switch_refresh_sda_fabric_border_prepare_onboarding_method == 'lan_automation'
+
 - name: Add replacement border batch to inventory without role mutation
   ansible.builtin.include_role:
     name: inventory

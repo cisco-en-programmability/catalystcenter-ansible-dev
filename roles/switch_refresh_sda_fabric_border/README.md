@@ -173,6 +173,15 @@ configuration must cover exactly the replacement IP set.
 
 ## Prepare inventory synchronization
 
+For LAN Automation batches, prepare checks that Catalyst Center reports zero
+active LAN Automation sessions before changing inventory or provisioning the
+replacement. It requires a second zero-active check after the configured poll
+interval. Any active session on the controller can delay prepare. The wait also
+runs when `switch_refresh_sda_fabric_border_lan_automation_enabled` is `false`
+to skip launching a session on a rerun. The retry limit and interval use
+`switch_refresh_sda_fabric_border_lan_automation_completion_timeout` and
+`switch_refresh_sda_fabric_border_lan_automation_completion_poll_interval`.
+
 Inventory addition and role assignment are separate prepare stages. The first
 inventory payload contains only device-addition and connection fields; a
 custom inventory payload cannot set `role`. Prepare

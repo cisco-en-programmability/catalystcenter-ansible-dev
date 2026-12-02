@@ -143,6 +143,36 @@
             first
           }}
 
+    - name: Verify LAN Automation wait follows launch and precedes inventory
+      vars:
+        switch_refresh_sda_fabric_border_guard_lan_wait_name: >-
+          Wait until LAN Automation is inactive before border inventory changes
+        switch_refresh_sda_fabric_border_guard_lan_wait_tasks: >-
+          {{
+            switch_refresh_sda_fabric_border_guard_prepare_tasks |
+            selectattr('name', 'equalto', switch_refresh_sda_fabric_border_guard_lan_wait_name) |
+            list
+          }}
+      ansible.builtin.assert:
+        that:
+          - switch_refresh_sda_fabric_border_guard_lan_wait_tasks | length == 1
+          - >-
+            switch_refresh_sda_fabric_border_guard_lan_wait_tasks[0]
+            ['ansible.builtin.include_tasks'] == 'wait_for_lan_automation.yml'
+          - >-
+            switch_refresh_sda_fabric_border_guard_lan_wait_tasks[0].when ==
+            "switch_refresh_sda_fabric_border_prepare_onboarding_method == 'lan_automation'"
+          - >-
+            switch_refresh_sda_fabric_border_guard_prepare_task_names.index(
+              'Run LAN Automation for replacement border batch'
+            ) <
+            switch_refresh_sda_fabric_border_guard_prepare_task_names.index(
+              switch_refresh_sda_fabric_border_guard_lan_wait_name
+            ) <
+            switch_refresh_sda_fabric_border_guard_prepare_task_names.index(
+              'Add replacement border batch to inventory without role mutation'
+            )
+
     - name: Verify staged inventory task uniqueness and ordering
       ansible.builtin.assert:
         that:
