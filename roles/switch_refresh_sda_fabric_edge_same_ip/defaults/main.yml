@@ -10,6 +10,8 @@ switch_refresh_sda_fabric_edge_same_ip_phase: capture_and_remove
 switch_refresh_sda_fabric_edge_same_ip_batches: []
 # Required: use a persistent directory shared by both phase invocations.
 switch_refresh_sda_fabric_edge_same_ip_snapshot_dir: ""
+switch_refresh_sda_fabric_edge_same_ip_serial_corrections: []
+switch_refresh_sda_fabric_edge_same_ip_recovery_snapshot_dir: ""
 switch_refresh_sda_fabric_edge_same_ip_config_verify: true
 # Optional image import and golden tagging immediately before LAN Automation.
 switch_refresh_sda_fabric_edge_same_ip_swim_enabled: false

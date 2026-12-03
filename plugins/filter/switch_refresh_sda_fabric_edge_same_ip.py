@@ -1085,6 +1085,156 @@ def edge_same_ip_manifest(manifest, plan, controller):
     return deepcopy(manifest)
 
 
+def _serial_correction_inputs(batches, plans, corrections):
+    """Reconstruct the phase-1 inputs so the original fingerprint still proves scope."""
+    plans_by_name = {plan["name"]: plan for plan in plans}
+    saved_serials = {}
+    for correction in _list(corrections, "serial_corrections"):
+        _mapping(correction, "serial correction", {"batch", "management_ip", "expected_saved_serial"})
+        name = _string(correction.get("batch"), "serial correction batch")
+        ip = _ip(correction.get("management_ip"))
+        saved_serial = _string(correction.get("expected_saved_serial"), "expected saved serial")
+        current = plans_by_name.get(name, {}).get("serial_by_ip", {}).get(ip)
+        if current is None:
+            _fail(f"serial correction refers to an unknown target in batch {name} at {ip}")
+        if current == _serial(saved_serial):
+            _fail(f"serial correction must change the saved serial in batch {name} at {ip}")
+        if any(not re.fullmatch(r"[A-Z0-9]{11}", member) for member in current.split(",")):
+            _fail(f"each corrected chassis serial in batch {name} at {ip} must have 11 alphanumeric characters")
+        targets = saved_serials.setdefault(name, {})
+        if ip in targets:
+            _fail(f"duplicate serial correction in batch {name} at {ip}")
+        targets[ip] = saved_serial
+
+    prior_batches = deepcopy(batches)
+    for batch in prior_batches:
+        name = batch["name"]
+        targets = saved_serials.get(name, {})
+        if not targets:
+            continue
+        if plans_by_name[name]["legacy_input"]:
+            for operation in batch["new_devices"]["lan_automation_config"]:
+                for device in operation["lan_automation"]["discovery_devices"]:
+                    ip = device["device_management_ip_address"]
+                    if ip in targets:
+                        device["device_serial_number"] = targets[ip]
+        else:
+            for device in batch["device_mapping"]:
+                ip = device["management_ip"]
+                if ip in targets:
+                    device["replacement_serial_number"] = targets[ip]
+    return prior_batches, saved_serials
+
+
+def _repair_lan_authorizations(config, saved_serials, corrected_serials):
+    """Update unambiguous PnP authorization entries with the replacement identities."""
+    by_serial, removed = {}, set()
+    for ip, saved in saved_serials.items():
+        corrected = corrected_serials[ip]
+        by_serial[saved] = corrected
+        old_members = set(saved.split(",")) - set(corrected.split(","))
+        new_members = set(corrected.split(",")) - set(saved.split(","))
+        removed.update(old_members)
+        if len(old_members) == len(new_members) == 1:
+            by_serial[next(iter(old_members))] = next(iter(new_members))
+
+    for operation in config:
+        lan = operation["lan_automation"]
+        if "device_serial_number_authorization" in lan:
+            updated = []
+            for value in lan["device_serial_number_authorization"]:
+                serial = _serial(value)
+                if serial in by_serial:
+                    updated.append(by_serial[serial])
+                elif removed.intersection(serial.split(",")):
+                    _fail("serial correction cannot determine the new PnP authorization for selected stack members")
+                else:
+                    updated.append(value)
+            lan["device_serial_number_authorization"] = updated
+    return config
+
+
+def edge_same_ip_repair_manifests(batches, plans, corrections, manifests, controller, swim_enabled):
+    """Rebind explicitly declared serials while retaining the captured data and progress."""
+    prior_batches, saved_serials = _serial_correction_inputs(batches, plans, corrections)
+    prior_plans = edge_same_ip_plan(prior_batches, swim_enabled)
+    repaired = {}
+    for prior_batch, prior, current in zip(prior_batches, prior_plans, plans):
+        name = current["name"]
+        targets = saved_serials.get(name, {})
+        saved = _mapping(manifests[name], "snapshot manifest")
+        old_serials = {}
+        for ip, serial in targets.items():
+            old_serials[ip] = _serial(serial)
+            if _mapping(saved.get("serial_by_ip"), "saved serial mapping").get(ip) != old_serials[ip]:
+                _fail(f"expected_saved_serial does not match the saved serial in batch {name} at {ip}")
+
+        # Legacy restore reads authorization entries from the input. When the
+        # operator updated those entries too, verify the inverse substitution.
+        if targets and prior["legacy_input"] and saved.get("fingerprint") != prior["fingerprint"]:
+            lan_config = prior_batch["new_devices"]["lan_automation_config"]
+            corrected = {ip: current["serial_by_ip"][ip] for ip in targets}
+            _repair_lan_authorizations(lan_config, corrected, old_serials)
+            prior, = edge_same_ip_plan([prior_batch], swim_enabled)
+        original = edge_same_ip_manifest(saved, prior, controller)
+        if original["stage_index"] < _stage_index("awaiting_ip_release"):
+            _fail(f"batch {name} has not completed phase 1")
+        if targets:
+            if original["stage"] not in ("awaiting_ip_release", "restore_started") or original["replacement_devices"]:
+                _fail(f"batch {name} must be awaiting IP release or starting restore with no saved replacement identities")
+            original["fingerprint"] = current["fingerprint"]
+            original["serial_by_ip"] = current["serial_by_ip"]
+            if current["onboarding_method"] == "lan_automation":
+                if current["legacy_input"]:
+                    expected_lan = _repair_lan_authorizations(deepcopy(prior["lan_config"]), old_serials, current["serial_by_ip"])
+                    authorization_key = "device_serial_number_authorization"
+                    if any(expected["lan_automation"].get(authorization_key) != supplied["lan_automation"].get(authorization_key)
+                           for expected, supplied in zip(expected_lan, current["lan_config"])):
+                        _fail(f"replace the old serial in the explicit legacy PnP authorization list for batch {name}")
+                else:
+                    lan = edge_same_ip_capture_lan(original["onboarding"]["config"], current)
+                    original["onboarding"]["config"] = _repair_lan_authorizations(lan, old_serials, current["serial_by_ip"])
+            original["capture_checksum"] = _capture_checksum(original)
+        repaired[name] = edge_same_ip_manifest(original, current, controller)
+    edge_same_ip_onboarding_preflight(plans, repaired)
+    return repaired, {name: list(targets) for name, targets in saved_serials.items()}
+
+
+def edge_same_ip_active_session_ids(result):
+    response = _mapping(result.get("catalystcenter_response"), "active LAN Automation API response")
+    body = _mapping(response.get("response"), "active LAN Automation response body")
+    session_ids = _list(body.get("activeSessionIds"), "active LAN Automation session IDs", nonempty=False)
+    if str(body.get("activeSessions")) != str(len(session_ids)):
+        _fail("active LAN Automation session count does not match returned IDs")
+    _unique([_string(session_id, "active LAN Automation session ID") for session_id in session_ids],
+            "active LAN Automation session IDs")
+    return session_ids
+
+
+def edge_same_ip_recovery_lan_idle(status_results, plan, manifest):
+    """Check active sessions for shared seeds before restarting LAN Automation."""
+    seeds = {
+        operation["lan_automation"].get(key)
+        for operation in edge_same_ip_lan_config(plan, manifest)
+        for key in ("primary_device_management_ip_address", "peer_device_management_ip_address")
+    }
+    seeds.discard(None)
+    for result in status_results:
+        response = _mapping(result.get("catalystcenter_response"), "LAN Automation session status API response")
+        rows = response.get("response")
+        rows = [rows] if isinstance(rows, dict) else _list(rows, "LAN Automation session status response")
+        for row in rows:
+            _mapping(row, "LAN Automation session status")
+        matches = [row for row in rows if row.get("id") == result["edge_same_ip_active_session"]]
+        if len(matches) != 1:
+            _fail("could not verify the scope of an active LAN Automation session")
+        session = matches[0]
+        primary = _ip(session.get("primaryDeviceManagmentIPAddress"), "active LAN Automation primary seed IP")
+        if seeds.intersection({primary, session.get("peerDeviceManagmentIPAddress")}):
+            return False
+    return True
+
+
 def _stage_index(stage):
     return STAGES.index("lan_automated" if stage == "onboarded" else stage)
 
@@ -1344,4 +1494,5 @@ class FilterModule:
             "edge_same_ip_fabric",
             "edge_same_ip_site_id", "edge_same_ip_fabric_id", "edge_same_ip_old_fabric",
             "edge_same_ip_capture_lan", "edge_same_ip_discovery_config", "edge_same_ip_onboarding_preflight",
+            "edge_same_ip_active_session_ids", "edge_same_ip_recovery_lan_idle",
         )}

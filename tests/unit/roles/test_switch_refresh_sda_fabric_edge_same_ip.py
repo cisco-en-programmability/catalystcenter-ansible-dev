@@ -35,6 +35,7 @@ pytestmark = pytest.mark.skipif(PLAYBOOK is None, reason="ansible-playbook is re
 
 MODULES = (
     "network_device_info", "sda_provision_device_info", "sda_fabric_devices_info", "lan_automation_sessions_info",
+    "lan_automation_status_info",
     "sites_info", "sda_fabric_sites_info", "sda_fabric_zones_info",
     "inventory_playbook_config_generator", "provision_playbook_config_generator",
     "sda_fabric_devices_playbook_config_generator",
@@ -156,8 +157,11 @@ def execute(module, args):
                 "siteNameHierarchy": state["provisioned"].get(ip, ""),
             }
         elif module == "lan_automation_sessions_info":
+            active = state.get("active_lan_sessions", {})
             result["catalystcenter_response"] = {"response": {
-                "activeSessionIds": [], "activeSessions": "0", "maxSupportedCount": "5"}}
+                "activeSessionIds": list(active), "activeSessions": str(len(active)), "maxSupportedCount": "5"}}
+        elif module == "lan_automation_status_info":
+            result["catalystcenter_response"] = {"response": [state["active_lan_sessions"][args["id"]]]}
         elif module == "fabric_devices_info_workflow_manager":
             entries = []
             for group in args["config"]:
@@ -247,7 +251,7 @@ def execute(module, args):
                             state["devices"][ip] = {
                                 "managementIpAddress": ip, "id": "new-uuid-" + ip.rsplit(".", 1)[1],
                                 "instanceUuid": "new-uuid-" + ip.rsplit(".", 1)[1],
-                                "serialNumber": device["device_serial_number"],
+                                "serialNumber": state.get("replacement_serial_overrides", {}).get(ip, device["device_serial_number"]),
                                 "hostname": hostname, "role": "UNKNOWN",
                                 "family": "Switches and Hubs", "collectionStatus": "Managed",
                                 "managementState": "Managed", "reachabilityStatus": "Reachable",
@@ -414,6 +418,7 @@ class OfflineRole:
         for kind in ("action", "modules", "module_utils"):
             (collection / "plugins" / kind).mkdir(parents=True, exist_ok=True)
             (collection / "plugins" / kind / "__init__.py").write_text("")
+        shutil.copy(ROOT / "plugins" / "action" / (ROLE + "_repair.py"), collection / "plugins" / "action")
         (collection / "plugins" / "module_utils" / "same_ip_test_backend.py").write_text(BACKEND)
         for module in MODULES:
             (collection / "plugins" / "modules" / (module + ".py")).write_text("DOCUMENTATION = ''\n")
@@ -1140,6 +1145,120 @@ def test_discovery_wrong_replacement_serial_blocks_provisioning(tmp_path):
     assert case.manifest()["stage"] == "restore_started"
     mutations = _mutations(case.state()["calls"][count:])
     assert [call["module"] for call in mutations] == ["discovery_workflow_manager"]
+
+
+def _serial_recovery_vars(case, expected_serial):
+    return {
+        PREFIX + "serial_corrections": [{"batch": case.batch["name"], "management_ip": IPS[0],
+                                         "expected_saved_serial": expected_serial}],
+        PREFIX + "recovery_snapshot_dir": str(case.directory / "repaired"),
+    }
+
+
+@pytest.mark.parametrize("method", ["discovery", "lan_automation"])
+def test_serial_correction_resumes_restore_from_repaired_copy(tmp_path, method):
+    case = OfflineRole(tmp_path)
+    case.batch = _generated_batch(method)
+    wrong_serial = "FCW2534A198"
+    case.batch["device_mapping"][0]["replacement_serial_number"] = wrong_serial
+    case.run("capture_and_remove")
+    if method == "discovery":
+        _prepare_discovery_replacements(case)
+    else:
+        state = case.state()
+        state["replacement_serial_overrides"] = {IPS[0]: SERIAL_BY_IP[IPS[0]]}
+        case.save_state(state)
+    case.run("restore", success=False)
+    original = case.manifest()
+    assert original["stage"] == "restore_started"
+    assert original["replacement_devices"] == []
+    original_files = {path: path.read_bytes() for path in case.snapshots.rglob("*") if path.is_file()}
+
+    case.batch["device_mapping"][0]["replacement_serial_number"] = SERIAL_BY_IP[IPS[0]]
+    case.run("restore", success=False)
+    recovery = _serial_recovery_vars(case, wrong_serial)
+    repaired = case.directory / "repaired" / case.batch["name"] / "manifest.json"
+    state = case.state()
+    state["failure"] = {"module": "inventory_workflow_manager", "state": "merged", "remaining": 1}
+    case.save_state(state)
+    count = len(state["calls"])
+    case.run("restore", success=False, extra=recovery)
+    assert json.loads(repaired.read_text())["stage"] == "onboarded"
+    case.run("restore", extra=recovery)
+
+    result = json.loads(repaired.read_text())
+    assert result["stage"] == "complete"
+    assert result["serial_by_ip"] == SERIAL_BY_IP
+    assert result["fingerprint"] != original["fingerprint"]
+    assert result["capture_checksum"] != original["capture_checksum"]
+    for field in ("old_devices", "payloads", "hashes", "fabric_id", "controller"):
+        assert result[field] == original[field]
+    if method == "lan_automation":
+        lan = result["onboarding"]["config"][0]["lan_automation"]
+        assert lan["discovery_devices"][0]["device_serial_number"] == SERIAL_BY_IP[IPS[0]]
+        assert yaml.safe_load(repaired.with_name("lan_automation.yml").read_text())["config"] == result["onboarding"]["config"]
+    calls = case.state()["calls"][count:]
+    assert all(call["args"].get("state") != "deleted" for call in calls)
+    assert not any(call["module"] in ("discovery_workflow_manager", "lan_automation_workflow_manager") for call in calls)
+    assert not (case.directory / "repaired" / ".lock").exists()
+    assert {path: path.read_bytes() for path in case.snapshots.rglob("*") if path.is_file()} == original_files
+
+
+@pytest.mark.parametrize("fault", ["capture_phase", "wrong_saved_serial", "other_change", "nested_path", "saved_uuid"])
+def test_serial_correction_refuses_unsafe_recovery_before_controller_calls(captured, tmp_path, fault):
+    case = OfflineRole(tmp_path, baseline=captured)
+    devices = case.batch["new_devices"]["lan_automation_config"][0]["lan_automation"]["discovery_devices"]
+    devices[0]["device_serial_number"] = "FCW2534A198"
+    recovery = _serial_recovery_vars(case, SERIAL_BY_IP[IPS[0]])
+    phase = "restore"
+    if fault == "capture_phase":
+        phase = "capture_and_remove"
+    elif fault == "wrong_saved_serial":
+        recovery[PREFIX + "serial_corrections"][0]["expected_saved_serial"] = "FCW2534A197"
+    elif fault == "other_change":
+        devices[1]["device_serial_number"] = "FCW2534A196"
+    elif fault == "nested_path":
+        recovery[PREFIX + "recovery_snapshot_dir"] = str(case.snapshots / "nested")
+    elif fault == "saved_uuid":
+        manifest = case.manifest()
+        replacement = deepcopy(manifest["old_devices"][0])
+        replacement.update(uuid="new-uuid-10", serial_number=SERIAL_BY_IP[IPS[0]])
+        manifest["replacement_devices"] = [replacement]
+        case.manifest_path.write_text(json.dumps(manifest))
+    result = case.run(phase, success=False, extra=recovery)
+    expected_error = {
+        "capture_phase": "a list. A nonempty list requires the restore phase",
+        "wrong_saved_serial": "expected_saved_serial does not match the saved serial",
+        "other_change": "saved manifest fingerprint does not match",
+        "nested_path": "directories must be separate",
+        "saved_uuid": "with no saved replacement identities",
+    }
+    assert expected_error[fault] in result.stdout
+    assert case.state()["calls"] == []
+    assert not Path(recovery[PREFIX + "recovery_snapshot_dir"]).exists()
+
+
+def test_serial_correction_waits_for_active_lan_session_before_onboarding(captured, tmp_path):
+    case = OfflineRole(tmp_path, baseline=captured)
+    devices = case.batch["new_devices"]["lan_automation_config"][0]["lan_automation"]["discovery_devices"]
+    devices[0]["device_serial_number"] = "FCW2534A198"
+    recovery = _serial_recovery_vars(case, SERIAL_BY_IP[IPS[0]])
+    state = case.state()
+    state["active_lan_sessions"] = {"session-1": {"id": "session-1", "primaryDeviceManagmentIPAddress": "198.51.100.10"}}
+    case.save_state(state)
+    case.run("restore", success=False, extra=recovery)
+    assert _mutations(case.state()["calls"]) == []
+    assert any(call["module"] == "lan_automation_status_info" for call in case.state()["calls"])
+    repaired = case.directory / "repaired" / case.batch["name"] / "manifest.json"
+    assert json.loads(repaired.read_text())["stage"] == "awaiting_ip_release"
+    assert not (case.directory / "repaired" / ".lock").exists()
+
+    state = case.state()
+    state["active_lan_sessions"] = {}
+    case.save_state(state)
+    case.run("restore", extra=recovery)
+    assert json.loads(repaired.read_text())["stage"] == "complete"
+    assert case.manifest()["stage"] == "awaiting_ip_release"
 
 
 def test_partial_discovery_can_resume_without_recapturing_old_devices(tmp_path):

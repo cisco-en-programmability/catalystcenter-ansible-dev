@@ -53,6 +53,13 @@
   when: edge_same_ip_manifest_stat.stat.exists
   no_log: true
 
+- name: Check live inventory and LAN Automation before a corrected onboarding
+  ansible.builtin.include_tasks: repair_preflight.yml
+  when:
+    - edge_same_ip_run_stage | default('execute') == 'capture'
+    - edge_same_ip_plan.name in edge_same_ip_corrections_by_batch
+    - edge_same_ip_manifest.stage_index | int < 6
+
 - name: Resolve the fabric scope independently of old device inventory
   ansible.builtin.include_tasks: resolve_fabric.yml
 

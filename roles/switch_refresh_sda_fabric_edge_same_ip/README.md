@@ -350,8 +350,8 @@ A `.lock` directory prevents simultaneous runs against the same snapshot root.
 Normal completion and task failure release it. After an interrupted Ansible
 process, confirm that no run remains active before removing a stale lock.
 
-Resume using the same batch names, site, mappings, replacement serials, onboarding
-method, supplied LAN configuration (if any), and snapshot directory. Adding,
+For a normal resume, use the same batch names, site, mappings, replacement serials,
+onboarding method, supplied LAN configuration (if any), and snapshot directory. Adding,
 removing, or changing a supplied LAN override invalidates the saved input
 fingerprint. Runtime IS-IS passwords may rotate. Existing valid manifests are
 loaded instead of recapturing partially removed devices. Verified checkpoints advance monotonically:
@@ -373,6 +373,41 @@ inputs must not be substituted into an existing legacy snapshot. If an earlier
 run stopped after inventory deletion, reuse its snapshot and rerun the phase;
 fabric resolution and UUID checks do not require old inventory to exist.
 
+### Correct a replacement serial before onboarding is verified
+
+If phase 1 saved an incorrect serial, update its `replacement_serial_number`
+in `device_mapping` and add the corresponding entry to `serial_corrections`.
+Keep the rest of the capture input and the full batch list. Use the original
+snapshot directory as the source and choose a separate, initially unused
+recovery directory. For example, if `building-a` captured `FCW2534A1B8` for
+`192.0.2.20`, change that device's replacement serial to `FCW2534A1B7` and
+set these variables for the restore playbook.
+
+```yaml
+switch_refresh_sda_fabric_edge_same_ip_snapshot_dir: /var/lib/catalystcenter/change-123
+switch_refresh_sda_fabric_edge_same_ip_recovery_snapshot_dir: /var/lib/catalystcenter/change-123-repaired
+switch_refresh_sda_fabric_edge_same_ip_serial_corrections:
+  - batch: building-a
+    management_ip: "192.0.2.20"
+    expected_saved_serial: "FCW2534A1B8"
+```
+
+The role compares the original snapshot with the supplied settings and verifies
+that the declared serials account for the changes to the saved input. An affected
+batch must be at `awaiting_ip_release` or `restore_started` with no saved replacement
+identities. The role rebuilds the manifests and their YAML exports in the recovery
+directory, retaining the original capture and saved checkpoints. Restore checks
+current Inventory and active LAN Automation sessions on the affected seeds before
+it proceeds. Repeat the same restore command after an interruption to reuse the
+recovery directory and its latest checkpoints. The original capture remains in
+the source directory.
+
+For legacy LAN input, edit `device_serial_number` in the discovery device entry
+instead of `device_mapping`. Supply `expected_saved_serial` using the phase-1
+spelling and stack member order so the legacy input fingerprint can be verified.
+If the legacy configuration lists the old serial for PnP authorization, correct
+that entry as well.
+
 ## Controls and execution
 
 | Variable suffix (prefix: `switch_refresh_sda_fabric_edge_same_ip_`) | Default |
@@ -380,6 +415,8 @@ fabric resolution and UUID checks do not require old inventory to exist.
 | `phase` | `capture_and_remove` |
 | `snapshot_dir` | Empty; required absolute path |
 | `batches` | Empty; required nonempty list |
+| `serial_corrections` | `[]`. Supply entries only in `restore`. |
+| `recovery_snapshot_dir` | Empty. Provide a separate absolute path for serial corrections. |
 | `config_verify` | `true` |
 | `swim_enabled` | `false` |
 | `swim_config_verify` | `true` |
