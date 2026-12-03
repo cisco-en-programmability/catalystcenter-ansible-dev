@@ -10,6 +10,8 @@ catalystcenter_debug: false
 catalystcenter_log: false
 
 # Both phases use the same mappings and durable snapshot directory.
+# Replace example serials with the actual 11-character chassis serials. Use
+# commas to separate the member serials for a stack.
 switch_refresh_sda_fabric_edge_same_ip_snapshot_dir: >-
   /var/lib/catalystcenter/edge-refresh/change-123
 switch_refresh_sda_fabric_edge_same_ip_config_verify: true
@@ -46,7 +48,7 @@ switch_refresh_sda_fabric_edge_same_ip_batches:
     #             is_third_party: false
     device_mapping:
       - management_ip: "192.0.2.10"
-        replacement_serial_number: NEW-SERIAL-01
+        replacement_serial_number: FCW2534A101
         interface_migration:
           only_mapped: false
           port_assignments:
@@ -56,7 +58,7 @@ switch_refresh_sda_fabric_edge_same_ip_batches:
             - source: GigabitEthernet1/0/47
               destination: TenGigabitEthernet1/1/1
       - management_ip: "192.0.2.11"
-        replacement_serial_number: NEW-SERIAL-02
+        replacement_serial_number: FCW2534A102
         # Omit interface_migration to preserve existing interface names.
 
   # Supply LAN settings when old devices were onboarded through Discovery,
@@ -91,9 +93,9 @@ switch_refresh_sda_fabric_edge_same_ip_batches:
             # Serial numbers come from device_mapping; hostnames/sites are captured.
     device_mapping:
       - management_ip: "192.0.2.40"
-        replacement_serial_number: NEW-SERIAL-40
+        replacement_serial_number: FCW2534A140
       - management_ip: "192.0.2.41"
-        replacement_serial_number: NEW-SERIAL-41
+        replacement_serial_number: FCW2534A141
 
   # Prepare replacement IPs, routing, old hostnames, and SSH/SNMP after phase 1.
   - name: discovery-edge-refresh
@@ -119,9 +121,9 @@ switch_refresh_sda_fabric_edge_same_ip_batches:
             privacy_password: "{{ vault_shared_snmp_privacy_password }}"
     device_mapping:
       - management_ip: "192.0.2.20"
-        replacement_serial_number: NEW-SERIAL-20
+        replacement_serial_number: FCW2534A120
       - management_ip: "192.0.2.21"
-        replacement_serial_number: NEW-SERIAL-21
+        replacement_serial_number: FCW2534A121
         discovery:
           # Replace this credential type; inherit the shared SNMP credentials.
           discovery_specific_credentials:
@@ -141,6 +143,6 @@ switch_refresh_sda_fabric_edge_same_ip_batches:
         # Optional global_credentials selectors use the Discovery module schema.
     device_mapping:
       - management_ip: "192.0.2.30"
-        replacement_serial_number: NEW-SERIAL-30
+        replacement_serial_number: FCW2534A130
       - management_ip: "192.0.2.31"
-        replacement_serial_number: NEW-SERIAL-31
+        replacement_serial_number: FCW2534A131

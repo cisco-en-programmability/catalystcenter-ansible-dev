@@ -64,9 +64,10 @@ def _ip(value, label="management IP"):
 
 def _serial(value):
     _string(value, "serial number")
-    members = [member.strip().upper() for member in value.split(",")]
-    if any(not member or not re.fullmatch(r"[A-Z0-9_-]+", member) for member in members):
+    members = [member.strip() for member in value.split(",")]
+    if any(not re.fullmatch(r"[A-Za-z0-9_-]+", member) for member in members):
         _fail("serial number must contain valid comma-separated member serials")
+    members = [member.upper() for member in members]
     if len(members) != len(set(members)):
         _fail("a serial number cannot contain duplicate stack members")
     return ",".join(sorted(members))

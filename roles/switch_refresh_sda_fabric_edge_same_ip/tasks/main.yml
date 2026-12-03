@@ -41,7 +41,22 @@
 
 - name: Execute same-IP refresh on the Ansible controller
   delegate_to: localhost
+  vars:
+    edge_same_ip_replacement_serials: >-
+      {{ edge_same_ip_plans | map(attribute='serial_by_ip') |
+         map('dict2items') | flatten | map(attribute='value') |
+         map('split', ',') | flatten | unique | list }}
   block:
+    - name: Validate the format of each replacement chassis serial before teardown
+      ansible.builtin.assert:
+        that:
+          - edge_same_ip_replacement_serials | reject('match', '^[A-Z0-9]{11}$') | list | length == 0
+        fail_msg: >-
+          Each replacement serial must be exactly 11 alphanumeric characters.
+          For a stack, supply a comma-separated list of 11-character member serials.
+        quiet: true
+      when: switch_refresh_sda_fabric_edge_same_ip_phase == 'capture_and_remove'
+
     - name: Inspect snapshot root without following links
       ansible.builtin.stat:
         path: "{{ edge_same_ip_snapshot_root }}"
@@ -74,10 +89,7 @@
       block:
         - name: Check replacement serials before any old-device removal
           cisco.catalystcenter.network_device_info:
-            serialNumber: >-
-              {{ edge_same_ip_plans | map(attribute='serial_by_ip') |
-                 map('dict2items') | flatten | map(attribute='value') |
-                 map('split', ',') | flatten | unique | list }}
+            serialNumber: "{{ edge_same_ip_replacement_serials }}"
             limit: 500
           register: edge_same_ip_replacement_preflight
           when: switch_refresh_sda_fabric_edge_same_ip_phase == 'capture_and_remove'

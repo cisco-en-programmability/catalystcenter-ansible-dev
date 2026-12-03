@@ -25,6 +25,7 @@ ROLE = "switch_refresh_sda_fabric_edge_same_ip"
 PREFIX = ROLE + "_"
 SITE = "Global/Region/Building"
 IPS = ["192.0.2.10", "192.0.2.11"]
+SERIAL_BY_IP = {ip: "FCW2534A1" + ip.rsplit(".", 1)[1] for ip in IPS}
 PLAYBOOK = os.environ.get("ANSIBLE_PLAYBOOK") or shutil.which("ansible-playbook")
 if not PLAYBOOK:
     candidate = Path(sys.executable).parent / "ansible-playbook"
@@ -329,7 +330,7 @@ def _batch():
             "primary_device_management_ip_address": "198.51.100.10",
             "primary_device_interface_names": ["GigabitEthernet1/0/1", "GigabitEthernet1/0/2"],
             "ip_pools": [{"ip_pool_name": "LAN_MAIN", "ip_pool_role": "MAIN_POOL"}],
-            "discovery_devices": [{"device_serial_number": "NEW-SERIAL-" + ip.rsplit(".", 1)[1],
+            "discovery_devices": [{"device_serial_number": SERIAL_BY_IP[ip],
                                    "device_management_ip_address": ip} for ip in IPS],
             "launch_and_wait": True,
         }}]},
@@ -346,7 +347,7 @@ def _generated_batch(method="lan_automation"):
     value.pop("new_devices")
     value["onboarding_method"] = method
     for mapping in value["device_mapping"]:
-        mapping["replacement_serial_number"] = "NEW-SERIAL-" + mapping["management_ip"].rsplit(".", 1)[1]
+        mapping["replacement_serial_number"] = SERIAL_BY_IP[mapping["management_ip"]]
     return value
 
 
@@ -356,7 +357,7 @@ def _prepare_discovery_replacements(case, wrong_serial=False):
     for ip, device in state["prepared_devices"].items():
         suffix = ip.rsplit(".", 1)[1]
         device.update(id="new-uuid-" + suffix, instanceUuid="new-uuid-" + suffix,
-                      serialNumber="WRONG" if wrong_serial else "NEW-SERIAL-" + suffix, role="UNKNOWN")
+                      serialNumber="FCW2534A199" if wrong_serial else SERIAL_BY_IP[ip], role="UNKNOWN")
     case.save_state(state)
 
 
@@ -549,6 +550,39 @@ def test_capture_passes_complete_batch_and_preserves_original_and_mapped_ports(c
     assert captured.manifest_path.stat().st_mode & 0o777 == 0o600
 
 
+@pytest.mark.parametrize(("method", "serial"), [
+    ("discovery", "FCW2534A1100"),
+    ("discovery", "F_W2534A110"),
+    ("lan_automation", "FCW2534A110, FCW2534A12"),
+    ("legacy", "FCW2534A110, F-W2534A120"),
+])
+def test_invalid_replacement_serial_fails_before_controller_calls(tmp_path, method, serial):
+    case = OfflineRole(tmp_path)
+    if method == "legacy":
+        lan = case.batch["new_devices"]["lan_automation_config"][0]["lan_automation"]
+        lan["discovery_devices"][0]["device_serial_number"] = serial
+    else:
+        case.batch = _generated_batch(method)
+        case.batch["device_mapping"][0]["replacement_serial_number"] = serial
+
+    result = case.run("capture_and_remove", success=False)
+    assert "exactly 11 alphanumeric characters" in result.stdout
+    assert case.state()["calls"] == []
+    assert set(case.state()["devices"]) == set(IPS)
+
+
+def test_valid_stack_members_are_normalized_and_checked_in_inventory(tmp_path):
+    case = OfflineRole(tmp_path)
+    case.batch = _generated_batch()
+    case.batch["device_mapping"][0]["replacement_serial_number"] = "fcw2534a120, fcw2534a110"
+    case.run("capture_and_remove")
+
+    assert case.manifest()["serial_by_ip"][IPS[0]] == "FCW2534A110,FCW2534A120"
+    query = case.state()["calls"][0]
+    assert query["module"] == "network_device_info"
+    assert set(query["args"]["serialNumber"]) == {"FCW2534A110", "FCW2534A120", SERIAL_BY_IP[IPS[1]]}
+
+
 @pytest.mark.parametrize("component", ["port_assignments", "port_channels"])
 def test_duplicate_component_interfaces_fail_capture_before_teardown(tmp_path, component):
     case = OfflineRole(tmp_path)
@@ -638,7 +672,7 @@ def test_interrupted_lan_with_incomplete_collection_can_resume(captured, tmp_pat
     manifest.update(stage="restore_started", stage_index=5)
     case.manifest_path.write_text(json.dumps(manifest))
     state = case.state()
-    state["devices"][IPS[0]] = {"managementIpAddress": IPS[0], "serialNumber": "NEW-SERIAL-10"}
+    state["devices"][IPS[0]] = {"managementIpAddress": IPS[0], "serialNumber": SERIAL_BY_IP[IPS[0]]}
     case.save_state(state)
     case.run("restore")
     assert case.manifest()["stage"] == "complete"
@@ -658,7 +692,7 @@ def test_restore_rejects_wrong_physical_identity_before_mutations(captured, tmp_
     case.manifest_path.write_text(json.dumps(manifest))
     state = case.state()
     record = deepcopy(_initial_state()["devices"][IPS[0]])
-    record["serialNumber"] = "WRONG-SERIAL" if wrong == "serial" else "NEW-SERIAL-10"
+    record["serialNumber"] = "FCW2534A199" if wrong == "serial" else SERIAL_BY_IP[IPS[0]]
     record["id"] = "unexpected-uuid" if wrong == "serial" else "old-uuid-10"
     state["devices"][IPS[0]] = record
     case.save_state(state)
@@ -714,6 +748,22 @@ def test_legacy_snapshots_resolve_fabric_after_old_inventory_deletion(captured, 
                    and not call["args"]["file_path"].endswith("verify_ports.yml") for call in calls)
     if phase == "capture_and_remove":
         assert _mutations(calls) == []
+
+
+def test_restore_accepts_serial_from_before_format_preflight(captured, tmp_path):
+    case = OfflineRole(tmp_path, baseline=captured)
+    earlier_serial = "NEW-SERIAL-10"
+    lan = case.batch["new_devices"]["lan_automation_config"][0]["lan_automation"]
+    lan["discovery_devices"][0]["device_serial_number"] = earlier_serial
+    manifest = case.manifest()
+    manifest["serial_by_ip"][IPS[0]] = earlier_serial
+    original_input = json.dumps(case.batch, sort_keys=True, separators=(",", ":"), ensure_ascii=True)
+    manifest["fingerprint"] = hashlib.sha256(original_input.encode("utf-8")).hexdigest()
+    case.manifest_path.write_text(json.dumps(_legacy_manifest(manifest, "awaiting_ip_release", 4)))
+
+    case.run("restore")
+    assert case.manifest()["stage"] == "complete"
+    assert case.state()["devices"][IPS[0]]["serialNumber"] == earlier_serial
 
 
 def test_stale_uuid_membership_blocks_legacy_recovery_even_without_inventory(captured, tmp_path):
@@ -800,8 +850,8 @@ def test_generated_lan_role_captures_once_and_restores_saved_serial_mappings(tmp
     assert "runtime-isis" not in case.manifest_path.read_text()
     lan = snapshot["onboarding"]["config"][0]["lan_automation"]
     assert [d["device_serial_number"] for d in lan["discovery_devices"]] == [
-        "NEW-SERIAL-10",
-        "NEW-SERIAL-11",
+        SERIAL_BY_IP[IPS[0]],
+        SERIAL_BY_IP[IPS[1]],
     ]
     assert [d["device_site_name_hierarchy"] for d in lan["discovery_devices"]] == [
         SITE + "/Floor1",
@@ -930,9 +980,7 @@ def test_explicit_lan_config_restores_without_old_lan_history(tmp_path, multiple
     assert snapshot["schema_version"] == 3
     saved = snapshot["onboarding"]["config"]
     devices = [d for op in saved for d in op["lan_automation"]["discovery_devices"]]
-    assert {d["device_management_ip_address"]: d["device_serial_number"] for d in devices} == {
-        ip: "NEW-SERIAL-" + ip.rsplit(".", 1)[1] for ip in IPS
-    }
+    assert {d["device_management_ip_address"]: d["device_serial_number"] for d in devices} == SERIAL_BY_IP
     assert [d["device_site_name_hierarchy"] for d in devices] == [
         SITE + "/Floor1", SITE + "/Floor2"
     ]

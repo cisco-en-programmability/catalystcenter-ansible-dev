@@ -45,9 +45,11 @@ use `switch_refresh_sda_fabric_edge`.
   use `--syntax-check` and the offline tests for controller-free verification.
 - A persistent absolute snapshot directory writable by the controller account.
   Use a separate directory per refresh/change.
-- Real replacement serials must be supplied before phase 1, must differ from
-  every old device, and must be unique across batches. Replacement devices must
-  not already appear in inventory during the removal preflight.
+- Supply real replacement serials before phase 1. Each chassis serial must
+  contain exactly 11 alphanumeric characters. For a stack, list each member's
+  serial separated by a comma. The removal preflight rejects invalid formats,
+  serials already in inventory, and serials that match old devices or repeat
+  across batches.
 
 The role does not release individual IP allocations, reset seed interfaces,
 factory-reset hardware, or restore custom CLI and unrelated template settings.
@@ -69,7 +71,7 @@ switch_refresh_sda_fabric_edge_same_ip_batches:
     #   isis_domain_pwd: "{{ vault_lan_automation_isis_domain_pwd }}"
     device_mapping:
       - management_ip: "192.0.2.10"
-        replacement_serial_number: NEW-SERIAL-01
+        replacement_serial_number: FCW2534A101
         interface_migration:
           only_mapped: false
           port_assignments:
@@ -77,7 +79,7 @@ switch_refresh_sda_fabric_edge_same_ip_batches:
               destination: GigabitEthernet1/0/10
           port_channels: []
       - management_ip: "192.0.2.11"
-        replacement_serial_number: NEW-SERIAL-02
+        replacement_serial_number: FCW2534A102
 ```
 
 `interface_migration` is optional. Omitting it preserves original interface
@@ -135,7 +137,7 @@ new_devices:
         launch_and_wait: true
 device_mapping:
   - management_ip: "192.0.2.40"
-    replacement_serial_number: NEW-SERIAL-40
+    replacement_serial_number: FCW2534A140
 ```
 
 A single supplied session may omit `discovery_devices`; the role builds that
@@ -198,7 +200,7 @@ switch_refresh_sda_fabric_edge_same_ip_batches:
         device_image_family_name: Cisco Catalyst 9300 Switch
     device_mapping:
       - management_ip: "192.0.2.10"
-        replacement_serial_number: NEW-SERIAL-01
+        replacement_serial_number: FCW2534A101
 ```
 
 This form tags an image already in the Catalyst Center image repository. To
@@ -278,9 +280,9 @@ new_devices:
         privacy_password: "{{ vault_snmp_privacy_password }}"
 device_mapping:
   - management_ip: "192.0.2.20"
-    replacement_serial_number: NEW-SERIAL-20
+    replacement_serial_number: FCW2534A120
   - management_ip: "192.0.2.21"
-    replacement_serial_number: NEW-SERIAL-21
+    replacement_serial_number: FCW2534A121
     discovery:
       discovery_specific_credentials:
         cli_credentials_list:
