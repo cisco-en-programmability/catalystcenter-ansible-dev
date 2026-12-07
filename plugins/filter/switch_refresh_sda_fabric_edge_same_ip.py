@@ -1279,25 +1279,61 @@ def edge_same_ip_identity_guard(records, manifest, kind="old"):
     return [identity["management_ip"] for identity in found]
 
 
+def _desired_hostnames(plan, manifest):
+    captured = {item["management_ip"]: item["hostname"] for item in manifest["old_devices"]}
+    desired = captured.copy()
+    for operation in edge_same_ip_lan_config(plan, manifest):
+        for device in operation["lan_automation"]["discovery_devices"]:
+            ip = device["device_management_ip_address"]
+            hostname = device["device_host_name"]
+            # A short override retains the captured domain. An explicit FQDN
+            # supplies the complete desired hostname, including its domain.
+            domain = captured[ip].partition(".")[2]
+            if "." not in hostname and domain:
+                hostname += "." + domain
+            desired[ip] = hostname
+    return desired
+
+
+def _hostname_matches(expected, observed):
+    if not isinstance(observed, str) or not observed:
+        return False
+    expected = expected.casefold()
+    return observed.casefold() in (expected, expected.partition(".")[0])
+
+
+def edge_same_ip_hostname_mismatches(raw_result, plan, manifest):
+    """Summarize hostname mismatches without exposing the inventory response."""
+    response = raw_result.get("catalystcenter_response") if isinstance(raw_result, dict) else None
+    records = response.get("response") if isinstance(response, dict) else None
+    if not isinstance(records, list):
+        return []
+    # Ansible marks the last result failed when its until condition expires,
+    # even if the inventory query returned usable records.
+    desired = _desired_hostnames(plan, manifest)
+    mismatches = []
+    for record in records:
+        if not isinstance(record, dict):
+            continue
+        ip = record.get("managementIpAddress")
+        if not isinstance(ip, str) or ip not in desired:
+            continue
+        observed = record.get("hostname")
+        if not _hostname_matches(desired[ip], observed):
+            display = repr(observed) if isinstance(observed, str) and observed else "<unavailable>"
+            mismatches.append(f"{ip} (expected hostname={desired[ip]!r}, observed hostname={display})")
+    return mismatches
+
+
 def edge_same_ip_ready(raw_result, plan, manifest, required_role="", check_hostname=True):
-    """Check full replacement readiness; temporary incomplete records can retry."""
+    """Check replacement readiness; temporary incomplete records can retry."""
     if not isinstance(check_hostname, bool):
         _fail("hostname verification control must be a boolean")
     records = edge_same_ip_devices(raw_result)
     seen, ready = [], True
     originals = {item["management_ip"]: item for item in manifest["old_devices"]}
     saved = {item["management_ip"]: item for item in manifest.get("replacement_devices", [])}
-    desired_hostnames = {ip: identity["hostname"].casefold() for ip, identity in originals.items()}
-    for operation in edge_same_ip_lan_config(plan, manifest):
-        for device in operation["lan_automation"]["discovery_devices"]:
-            ip = device["device_management_ip_address"]
-            hostname = device["device_host_name"]
-            domain = originals[ip]["hostname"].partition(".")[2]
-            # A short override retains the captured domain. An explicit FQDN
-            # supplies the complete desired hostname, including its domain.
-            if "." not in hostname and domain:
-                hostname += "." + domain
-            desired_hostnames[ip] = hostname.casefold()
+    desired_hostnames = _desired_hostnames(plan, manifest)
     for record in records:
         ip = record.get("managementIpAddress")
         if ip not in plan["ips"] or ip in seen:
@@ -1314,7 +1350,7 @@ def edge_same_ip_ready(raw_result, plan, manifest, required_role="", check_hostn
         if not uuid or not record.get("hostname") or not record.get("serialNumber"):
             ready = False
         hostname = record.get("hostname")
-        if check_hostname and (not isinstance(hostname, str) or hostname.casefold() != desired_hostnames[ip]):
+        if check_hostname and not _hostname_matches(desired_hostnames[ip], hostname):
             ready = False
         if record.get("collectionStatus") != "Managed" or record.get("managementState") != "Managed":
             ready = False
@@ -1490,6 +1526,7 @@ class FilterModule:
             "edge_same_ip_plan", "edge_same_ip_devices", "edge_same_ip_snapshot",
             "edge_same_ip_manifest", "edge_same_ip_checkpoint", "edge_same_ip_identity_guard",
             "edge_same_ip_ready", "edge_same_ip_lan_config", "edge_same_ip_lan_execution_config",
+            "edge_same_ip_hostname_mismatches",
             "edge_same_ip_subset", "edge_same_ip_ports_match",
             "edge_same_ip_fabric",
             "edge_same_ip_site_id", "edge_same_ip_fabric_id", "edge_same_ip_old_fabric",

@@ -680,7 +680,7 @@ class TestSameIpHostnames(TestCase):
                         self.assertEqual(saved["onboarding"]["config"][0]["lan_automation"]["discovery_devices"][0]["device_host_name"], old[0]["hostname"])
                     filters.edge_same_ip_manifest(saved, plan, "controller")
 
-    def test_readiness_checks_the_full_fqdn_case_insensitively(self):
+    def test_readiness_accepts_the_short_name_or_exact_fqdn_case_insensitively(self):
         plan = filters.edge_same_ip_plan([generated_batch()])[0]
         old = records()
         old[0]["hostname"] = "IAC-TB4-SJ-EN1-9300.cisco.com"
@@ -690,7 +690,8 @@ class TestSameIpHostnames(TestCase):
         for hostname, expected in (
             ("IAC-TB4-SJ-EN1-9300.cisco.com", True),
             ("iac-tb4-sj-en1-9300.CISCO.COM", True),
-            ("IAC-TB4-SJ-EN1-9300", False),
+            ("iac-tb4-sj-en1-9300", True),
+            ("wrong-short-name", False),
             ("IAC-TB4-SJ-EN1-9300.cisco.com.cisco.com", False),
             ("IAC-TB4-SJ-EN1-9300.other.test", False),
         ):
@@ -698,6 +699,11 @@ class TestSameIpHostnames(TestCase):
             replacement[0]["hostname"] = hostname
             with self.subTest(hostname=hostname):
                 self.assertEqual(filters.edge_same_ip_ready(raw(replacement), plan, manifest), expected)
+                result = dict(raw(replacement), failed=True)
+                mismatches = filters.edge_same_ip_hostname_mismatches(result, plan, manifest)
+                self.assertEqual(mismatches, [] if expected else [
+                    f"{IPS[0]} (expected hostname={old[0]['hostname']!r}, observed hostname={hostname!r})"
+                ])
 
     def test_explicit_short_and_qualified_overrides_keep_their_expected_domains(self):
         for desired, qualified in (("custom-edge", "custom-edge.example.test"),

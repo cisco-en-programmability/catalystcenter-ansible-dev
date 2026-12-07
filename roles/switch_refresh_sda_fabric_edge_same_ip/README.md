@@ -161,18 +161,22 @@ sessions and verifies managed/reachable replacement inventory.
 
 The captured full hostname remains unchanged in the snapshot. LAN Automation
 requests send only its leftmost label: `edge-01.example.test` is submitted as
-`edge-01`, and the configured DNS domain supplies the suffix. This also applies
+`edge-01`, and the device's DNS domain supplies any suffix. This also applies
 to qualified hostnames in supplied LAN configuration and existing snapshots.
 An explicit short hostname override retains the captured DNS suffix for
 verification; a qualified override supplies the complete expected name.
 
-After onboarding, inventory must report the complete expected hostname,
-compared case-insensitively. A repeated suffix, a different domain, or a missing
-suffix fails verification before provisioning and on resumed/completed runs.
+After onboarding and on resumed or completed runs, inventory must report either
+the expected FQDN or its matching unqualified short hostname. The comparison
+ignores case. Qualified names with a different or repeated suffix fail
+verification. If the expected hostname is unqualified, only that exact short
+name is accepted. A matching short hostname satisfies the hostname check
+without manual DNS domain configuration.
+
 The role validates existing managed replacements without relaunching onboarding
-to repair a hostname mismatch. Configure the replacement/site DNS domain to
-match the captured or explicitly requested domain; the role does not change
-DNS-domain settings. Captured unqualified names are checked as complete names.
+to repair a hostname mismatch. If inventory readiness fails due to a hostname
+mismatch, the error reports the expected and observed hostnames for each affected
+management IP while keeping the raw inventory response private.
 
 After phase 1, prepare seed interfaces and resynchronize seeds as needed, and
 connect new switches in the required PnP state. Supply any required IS-IS

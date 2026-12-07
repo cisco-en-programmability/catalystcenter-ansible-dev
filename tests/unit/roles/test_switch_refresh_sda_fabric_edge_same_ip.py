@@ -12,6 +12,7 @@ import hashlib
 import json
 import os
 from pathlib import Path
+import re
 import shutil
 import subprocess
 import sys
@@ -246,8 +247,6 @@ def execute(module, args):
                                     hostname += "." + domain
                                 elif fault == "wrong_domain":
                                     hostname = device["device_host_name"] + ".other.test"
-                                elif fault == "short_only":
-                                    hostname = device["device_host_name"]
                             state["devices"][ip] = {
                                 "managementIpAddress": ip, "id": "new-uuid-" + ip.rsplit(".", 1)[1],
                                 "instanceUuid": "new-uuid-" + ip.rsplit(".", 1)[1],
@@ -884,13 +883,23 @@ def test_generated_lan_role_captures_once_and_restores_saved_serial_mappings(tmp
     assert "runtime-isis" not in case.manifest_path.read_text()
 
 
-def test_lan_hostname_submission_preserves_captured_fqdn_and_completed_verification(tmp_path):
+def _assert_hostname_mismatch(result, ip, expected, observed):
+    output = result.stdout + result.stderr
+    assert ip in output
+    for field, hostname in (("expected", expected), ("observed", observed)):
+        # Ansible may render quoted values inside its JSON failure message.
+        pattern = rf"{field} hostname=(?:\\?[\"'])?{re.escape(hostname)}(?![\w-]|\.[\w-])"
+        assert re.search(pattern, output), output[-6000:]
+
+
+def test_lan_hostname_submission_preserves_fqdns_and_accepts_both_inventory_names(tmp_path):
     case = OfflineRole(tmp_path)
     case.batch = _generated_batch()
     expected = "IAC-TB4-SJ-EN1-9300.cisco.com"
     state = case.state()
     state["devices"][IPS[0]]["hostname"] = expected
     state["domains_by_ip"][IPS[0]] = "cisco.com"
+    state["domains_by_ip"][IPS[1]] = ""
     case.save_state(state)
     case.run("capture_and_remove")
     captured = case.manifest()
@@ -900,6 +909,8 @@ def test_lan_hostname_submission_preserves_captured_fqdn_and_completed_verificat
     final = case.manifest()
     assert final["stage"] == "complete"
     assert case.state()["devices"][IPS[0]]["hostname"] == expected
+    assert case.state()["devices"][IPS[1]]["hostname"] == "edge-11"
+    assert final["old_devices"][1]["hostname"] == "edge-11.example.test"
     for field in ("old_devices", "onboarding", "fingerprint", "hashes", "capture_checksum"):
         assert final[field] == captured[field]
     launches = [call for call in case.state()["calls"] if call["module"] == "lan_automation_workflow_manager"]
@@ -911,15 +922,22 @@ def test_lan_hostname_submission_preserves_captured_fqdn_and_completed_verificat
     case.run("restore")
     assert _mutations(case.state()["calls"][count:]) == []
     state = case.state()
-    state["devices"][IPS[0]]["hostname"] += ".cisco.com"
+    observed = expected + ".cisco.com"
+    state["devices"][IPS[0]]["hostname"] = observed
+    state["devices"][IPS[0]]["internalTestMarker"] = "private-inventory-field-not-for-diagnostics"
     case.save_state(state)
     count = len(state["calls"])
-    case.run("restore", success=False)
+    result = case.run("restore", success=False)
+    _assert_hostname_mismatch(result, IPS[0], expected, observed)
+    assert "private-inventory-field-not-for-diagnostics" not in result.stdout + result.stderr
     assert _mutations(case.state()["calls"][count:]) == []
 
 
-@pytest.mark.parametrize("fault", ["duplicate_domain", "wrong_domain", "short_only"])
-def test_hostname_convergence_blocks_lan_restoration_before_provisioning(tmp_path, fault):
+@pytest.mark.parametrize("fault, observed", [
+    ("duplicate_domain", "edge-10.example.test.example.test"),
+    ("wrong_domain", "edge-10.other.test"),
+])
+def test_hostname_convergence_blocks_lan_restoration_before_provisioning(tmp_path, fault, observed):
     case = OfflineRole(tmp_path)
     case.batch = _generated_batch()
     case.run("capture_and_remove")
@@ -927,7 +945,8 @@ def test_hostname_convergence_blocks_lan_restoration_before_provisioning(tmp_pat
     state["replacement_hostname_fault"] = fault
     case.save_state(state)
     count = len(state["calls"])
-    case.run("restore", success=False)
+    result = case.run("restore", success=False)
+    _assert_hostname_mismatch(result, IPS[0], "edge-10.example.test", observed)
     assert case.manifest()["stage"] == "restore_started"
     mutations = _mutations(case.state()["calls"][count:])
     assert [call["module"] for call in mutations] == ["lan_automation_workflow_manager"]
@@ -935,7 +954,8 @@ def test_hostname_convergence_blocks_lan_restoration_before_provisioning(tmp_pat
         # A retry must validate the managed replacements, without launching
         # another onboarding session to repair a DNS/hostname mismatch.
         count = len(case.state()["calls"])
-        case.run("restore", success=False)
+        result = case.run("restore", success=False)
+        _assert_hostname_mismatch(result, IPS[0], "edge-10.example.test", observed)
         assert _mutations(case.state()["calls"][count:]) == []
         assert case.manifest()["stage"] == "restore_started"
 
