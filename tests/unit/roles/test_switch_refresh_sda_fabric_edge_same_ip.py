@@ -587,6 +587,62 @@ def test_valid_stack_members_are_normalized_and_checked_in_inventory(tmp_path):
     assert set(query["args"]["serialNumber"]) == {"FCW2534A110", "FCW2534A120", SERIAL_BY_IP[IPS[1]]}
 
 
+@pytest.mark.parametrize(("method", "missing_ips"), [
+    ("lan_automation", IPS),
+    ("discovery", IPS[1:]),
+])
+def test_missing_source_inventory_fails_before_capture_generators(tmp_path, method, missing_ips):
+    case = OfflineRole(tmp_path)
+    case.batch = _generated_batch(method)
+    state = case.state()
+    for ip in missing_ips:
+        del state["devices"][ip]
+    case.save_state(state)
+
+    result = case.run("capture_and_remove", success=False)
+
+    expected_message = (
+        "Capture cannot proceed. Source devices not found in Catalyst Center Inventory: "
+        f"{', '.join(missing_ips)}."
+    )
+    assert expected_message in result.stdout
+    calls = case.state()["calls"]
+    assert not any(call["module"].endswith("_playbook_config_generator") for call in calls)
+    assert _mutations(calls) == []
+    assert not case.manifest_path.exists()
+
+
+def test_missing_source_inventory_in_later_batches_blocks_all_capture_generators(tmp_path):
+    case = OfflineRole(tmp_path)
+    first, second = _generated_batch(), _generated_batch("discovery")
+    first["device_mapping"] = first["device_mapping"][:1]
+    second["device_mapping"] = second["device_mapping"][1:]
+    second["name"] = "second-batch"
+    third = deepcopy(second)
+    third["name"] = "third-batch"
+    third_ip = "192.0.2.12"
+    third["device_mapping"][0].update(
+        management_ip=third_ip, replacement_serial_number="FCW2534A112"
+    )
+    state = case.state()
+    del state["devices"][IPS[1]]
+    case.save_state(state)
+
+    result = case.run(
+        "capture_and_remove", success=False, extra={PREFIX + "batches": [first, second, third]}
+    )
+
+    expected_message = (
+        "Capture cannot proceed. Source devices not found in Catalyst Center Inventory: "
+        f"{IPS[1]}, {third_ip}."
+    )
+    assert expected_message in result.stdout
+    calls = case.state()["calls"]
+    assert not any(call["module"].endswith("_playbook_config_generator") for call in calls)
+    assert _mutations(calls) == []
+    assert not any(case.snapshots.glob("*/manifest.json"))
+
+
 @pytest.mark.parametrize("component", ["port_assignments", "port_channels"])
 def test_duplicate_component_interfaces_fail_capture_before_teardown(tmp_path, component):
     case = OfflineRole(tmp_path)

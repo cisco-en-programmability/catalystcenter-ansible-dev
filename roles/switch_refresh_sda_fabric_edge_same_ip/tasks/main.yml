@@ -48,6 +48,8 @@
     edge_same_ip_controller: "{{ catalystcenter_host | lower | trim }}"
     edge_same_ip_manifests: {}
     edge_same_ip_corrections_by_batch: {}
+    edge_same_ip_capture_records_by_batch: {}
+    edge_same_ip_missing_source_ips: []
     edge_same_ip_source_root: "{{ switch_refresh_sda_fabric_edge_same_ip_snapshot_dir | regex_replace('/+$', '') }}"
     edge_same_ip_snapshot_root: "{{ switch_refresh_sda_fabric_edge_same_ip_snapshot_dir | regex_replace('/+$', '') }}"
     edge_same_ip_poll_delay: "{{ switch_refresh_sda_fabric_edge_same_ip_poll_interval | int }}"
@@ -129,6 +131,25 @@
               removing any old switches.
           when: switch_refresh_sda_fabric_edge_same_ip_phase == 'capture_and_remove'
           no_log: true
+
+        - name: Read source inventory for all fresh capture batches
+          ansible.builtin.include_tasks: preflight_capture.yml
+          loop: "{{ edge_same_ip_plans }}"
+          loop_control:
+            loop_var: edge_same_ip_batch_plan
+            label: "{{ edge_same_ip_batch_plan.name }}"
+          when: switch_refresh_sda_fabric_edge_same_ip_phase == 'capture_and_remove'
+          no_log: true
+
+        - name: Require every source switch to exist in inventory before capture
+          ansible.builtin.assert:
+            that:
+              - edge_same_ip_missing_source_ips | length == 0
+            fail_msg: >-
+              Capture cannot proceed. Source devices not found in Catalyst Center Inventory:
+              {{ edge_same_ip_missing_source_ips | sort | join(', ') }}.
+            quiet: true
+          when: switch_refresh_sda_fabric_edge_same_ip_phase == 'capture_and_remove'
 
         - name: Prepare all batch snapshots before any device mutation
           ansible.builtin.include_tasks: batch.yml

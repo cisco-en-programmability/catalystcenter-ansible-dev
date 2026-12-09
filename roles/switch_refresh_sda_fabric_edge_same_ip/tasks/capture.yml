@@ -10,19 +10,6 @@
     edge_same_ip_captured_lan: []
   no_log: true
 
-- name: Read all old switch identities before capture
-  cisco.catalystcenter.network_device_info:
-    managementIpAddress: "{{ edge_same_ip_plan.ips }}"
-    limit: 500
-  register: edge_same_ip_capture_inventory
-  no_log: true
-
-- name: Save the exact old inventory records for capture validation
-  ansible.builtin.set_fact:
-    edge_same_ip_captured_records: >-
-      {{ edge_same_ip_capture_inventory | cisco.catalystcenter.edge_same_ip_devices }}
-  no_log: true
-
 - name: Inspect unpublished generator file paths
   ansible.builtin.stat:
     path: "{{ edge_same_ip_batch_dir }}/{{ edge_same_ip_capture_component }}.yml"
@@ -214,7 +201,7 @@
       {{
         edge_same_ip_plan |
         cisco.catalystcenter.edge_same_ip_snapshot(
-          edge_same_ip_captured_records,
+          edge_same_ip_capture_records_by_batch[edge_same_ip_plan.name],
           edge_same_ip_captured_payloads,
           edge_same_ip_controller,
           edge_same_ip_fabric_id,
