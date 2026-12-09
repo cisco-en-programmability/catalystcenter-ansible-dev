@@ -8,7 +8,9 @@
 - name: Require a regular checkpoint destination
   ansible.builtin.assert:
     that:
-      - not edge_same_ip_checkpoint_stat.stat.exists or (edge_same_ip_checkpoint_stat.stat.isreg | default(false) and not edge_same_ip_checkpoint_stat.stat.islnk | default(false))
+      - >-
+        not edge_same_ip_checkpoint_stat.stat.exists or
+        (edge_same_ip_checkpoint_stat.stat.isreg | default(false) and not edge_same_ip_checkpoint_stat.stat.islnk | default(false))
     fail_msg: Refusing to write a checkpoint through a symlink or nonregular file.
 
 - name: Atomically save complete manifest and checkpoint

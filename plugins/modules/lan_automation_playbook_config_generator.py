@@ -243,7 +243,7 @@ class LanAutomationPlaybookGenerator(CatalystCenterBase):
         file_path = self.params.get("file_path") or datetime.now().strftime(
             "lan_automation_playbook_config_%Y-%m-%d_%H-%M-%S.yml"
         )
-        self.file_path = os.path.abspath(os.path.expanduser(file_path))
+        self.file_path = os.path.abspath(file_path)
         if os.path.splitext(self.file_path)[1].lower() not in (".yml", ".yaml"):
             self.fail_and_exit("file_path must have a .yml or .yaml extension.")
         return self
@@ -449,7 +449,7 @@ class LanAutomationPlaybookGenerator(CatalystCenterBase):
         if len(candidates) == 1:
             return candidates[0]
         timed = [(self.session_time(session), session) for session in candidates]
-        newest = max(timestamp for timestamp, _ in timed)
+        newest = max(timestamp for timestamp, unused_session in timed)
         latest = [session for timestamp, session in timed if timestamp == newest]
         if len(latest) != 1:
             self.fail_and_exit(
@@ -535,7 +535,7 @@ class LanAutomationPlaybookGenerator(CatalystCenterBase):
             value = session.get(source)
             if value is None or (source == "discoveryTimeout" and value == 0):
                 continue
-            if type(value) is not int or not lower <= value <= upper:
+            if isinstance(value, bool) or not isinstance(value, int) or not lower <= value <= upper:
                 self.fail_and_exit(
                     "Invalid {0} in session {1}.".format(source, session["id"])
                 )

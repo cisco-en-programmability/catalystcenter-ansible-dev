@@ -11,7 +11,9 @@
     - name: Require a regular temporary verification export
       ansible.builtin.assert:
         that:
-          - not edge_same_ip_port_verify_stat.stat.exists or (edge_same_ip_port_verify_stat.stat.isreg | default(false) and not edge_same_ip_port_verify_stat.stat.islnk | default(false))
+          - >-
+            not edge_same_ip_port_verify_stat.stat.exists or
+            (edge_same_ip_port_verify_stat.stat.isreg | default(false) and not edge_same_ip_port_verify_stat.stat.islnk | default(false))
         fail_msg: Refusing to replace a verification export through a symlink.
 
     - name: Remove stale verification export

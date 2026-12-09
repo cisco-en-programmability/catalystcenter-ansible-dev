@@ -66,6 +66,40 @@
       {{ edge_same_ip_plans | map(attribute='serial_by_ip') |
          map('dict2items') | flatten | map(attribute='value') |
          map('split', ',') | flatten | unique | list }}
+  module_defaults:
+    cisco.catalystcenter.network_device_info: &edge_same_ip_connection
+      catalystcenter_host: "{{ catalystcenter_host }}"
+      catalystcenter_username: "{{ catalystcenter_username }}"
+      catalystcenter_password: "{{ catalystcenter_password }}"
+      catalystcenter_verify: "{{ catalystcenter_verify }}"
+      catalystcenter_port: "{{ catalystcenter_port }}"
+      catalystcenter_version: "{{ catalystcenter_version }}"
+      catalystcenter_debug: false
+    cisco.catalystcenter.sda_provision_device_info: *edge_same_ip_connection
+    cisco.catalystcenter.sda_fabric_devices_info: *edge_same_ip_connection
+    cisco.catalystcenter.sites_info: *edge_same_ip_connection
+    cisco.catalystcenter.sda_fabric_sites_info: *edge_same_ip_connection
+    cisco.catalystcenter.sda_fabric_zones_info: *edge_same_ip_connection
+    cisco.catalystcenter.lan_automation_sessions_info: *edge_same_ip_connection
+    cisco.catalystcenter.lan_automation_status_info: *edge_same_ip_connection
+    cisco.catalystcenter.inventory_playbook_config_generator: &edge_same_ip_workflow
+      <<: *edge_same_ip_connection
+      catalystcenter_log: false
+      catalystcenter_api_task_timeout: "{{ switch_refresh_sda_fabric_edge_same_ip_timeout | int }}"
+      catalystcenter_task_poll_interval: "{{ switch_refresh_sda_fabric_edge_same_ip_poll_interval | int }}"
+    cisco.catalystcenter.provision_playbook_config_generator: *edge_same_ip_workflow
+    cisco.catalystcenter.sda_fabric_devices_playbook_config_generator: *edge_same_ip_workflow
+    cisco.catalystcenter.sda_host_port_onboarding_playbook_config_generator: *edge_same_ip_workflow
+    cisco.catalystcenter.sda_host_port_migration_playbook_config_generator: *edge_same_ip_workflow
+    cisco.catalystcenter.inventory_workflow_manager: *edge_same_ip_workflow
+    cisco.catalystcenter.provision_workflow_manager: *edge_same_ip_workflow
+    cisco.catalystcenter.sda_fabric_devices_workflow_manager: *edge_same_ip_workflow
+    cisco.catalystcenter.sda_host_port_onboarding_workflow_manager: *edge_same_ip_workflow
+    cisco.catalystcenter.fabric_devices_info_workflow_manager: *edge_same_ip_workflow
+    cisco.catalystcenter.lan_automation_workflow_manager: *edge_same_ip_workflow
+    cisco.catalystcenter.lan_automation_playbook_config_generator: *edge_same_ip_workflow
+    cisco.catalystcenter.discovery_workflow_manager: *edge_same_ip_workflow
+    cisco.catalystcenter.swim_workflow_manager: *edge_same_ip_workflow
   block:
     - name: Validate the format of each replacement chassis serial before teardown
       ansible.builtin.assert:
@@ -87,7 +121,9 @@
       ansible.builtin.assert:
         that:
           - edge_same_ip_snapshot_root | length > 0
-          - not edge_same_ip_root_stat.stat.exists or (edge_same_ip_root_stat.stat.isdir | default(false) and not edge_same_ip_root_stat.stat.islnk | default(false))
+          - >-
+            not edge_same_ip_root_stat.stat.exists or
+            (edge_same_ip_root_stat.stat.isdir | default(false) and not edge_same_ip_root_stat.stat.islnk | default(false))
           - switch_refresh_sda_fabric_edge_same_ip_serial_corrections | length == 0 or edge_same_ip_root_stat.stat.exists
         fail_msg: A serial correction requires an existing snapshot root. The snapshot root must be a real directory.
 
@@ -194,37 +230,3 @@
               ansible.builtin.file:
                 path: "{{ edge_same_ip_source_root }}/.lock"
                 state: absent
-  module_defaults:
-    cisco.catalystcenter.network_device_info: &edge_same_ip_connection
-      catalystcenter_host: "{{ catalystcenter_host }}"
-      catalystcenter_username: "{{ catalystcenter_username }}"
-      catalystcenter_password: "{{ catalystcenter_password }}"
-      catalystcenter_verify: "{{ catalystcenter_verify }}"
-      catalystcenter_port: "{{ catalystcenter_port }}"
-      catalystcenter_version: "{{ catalystcenter_version }}"
-      catalystcenter_debug: false
-    cisco.catalystcenter.sda_provision_device_info: *edge_same_ip_connection
-    cisco.catalystcenter.sda_fabric_devices_info: *edge_same_ip_connection
-    cisco.catalystcenter.sites_info: *edge_same_ip_connection
-    cisco.catalystcenter.sda_fabric_sites_info: *edge_same_ip_connection
-    cisco.catalystcenter.sda_fabric_zones_info: *edge_same_ip_connection
-    cisco.catalystcenter.lan_automation_sessions_info: *edge_same_ip_connection
-    cisco.catalystcenter.lan_automation_status_info: *edge_same_ip_connection
-    cisco.catalystcenter.inventory_playbook_config_generator: &edge_same_ip_workflow
-      <<: *edge_same_ip_connection
-      catalystcenter_log: false
-      catalystcenter_api_task_timeout: "{{ switch_refresh_sda_fabric_edge_same_ip_timeout | int }}"
-      catalystcenter_task_poll_interval: "{{ switch_refresh_sda_fabric_edge_same_ip_poll_interval | int }}"
-    cisco.catalystcenter.provision_playbook_config_generator: *edge_same_ip_workflow
-    cisco.catalystcenter.sda_fabric_devices_playbook_config_generator: *edge_same_ip_workflow
-    cisco.catalystcenter.sda_host_port_onboarding_playbook_config_generator: *edge_same_ip_workflow
-    cisco.catalystcenter.sda_host_port_migration_playbook_config_generator: *edge_same_ip_workflow
-    cisco.catalystcenter.inventory_workflow_manager: *edge_same_ip_workflow
-    cisco.catalystcenter.provision_workflow_manager: *edge_same_ip_workflow
-    cisco.catalystcenter.sda_fabric_devices_workflow_manager: *edge_same_ip_workflow
-    cisco.catalystcenter.sda_host_port_onboarding_workflow_manager: *edge_same_ip_workflow
-    cisco.catalystcenter.fabric_devices_info_workflow_manager: *edge_same_ip_workflow
-    cisco.catalystcenter.lan_automation_workflow_manager: *edge_same_ip_workflow
-    cisco.catalystcenter.lan_automation_playbook_config_generator: *edge_same_ip_workflow
-    cisco.catalystcenter.discovery_workflow_manager: *edge_same_ip_workflow
-    cisco.catalystcenter.swim_workflow_manager: *edge_same_ip_workflow

@@ -55,6 +55,10 @@
   no_log: true
 
 - name: Capture LAN automation configuration when no override was supplied
+  when:
+    - edge_same_ip_plan.onboarding_method == 'lan_automation'
+    - not edge_same_ip_plan.legacy_input
+    - edge_same_ip_plan.lan_config is not defined
   block:
     - name: Capture LAN automation configuration through the generator role
       ansible.builtin.include_role:
@@ -83,10 +87,6 @@
           Automatic capture requires matching history for each old device's current serial and site.
           Provide new_devices.lan_automation_config or select onboarding_method: discovery
           when no matching history exists. No old devices were removed.
-  when:
-    - edge_same_ip_plan.onboarding_method == 'lan_automation'
-    - not edge_same_ip_plan.legacy_input
-    - edge_same_ip_plan.lan_config is not defined
 
 - name: Capture inventory configuration for the entire batch
   cisco.catalystcenter.inventory_playbook_config_generator:

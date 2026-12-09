@@ -8,6 +8,7 @@ from __future__ import absolute_import, division, print_function
 __metaclass__ = type
 
 import copy
+import os
 from pathlib import Path
 import tempfile
 from types import SimpleNamespace
@@ -375,6 +376,7 @@ class TestLanAutomationPlaybookGenerator(unittest.TestCase):
             ("primaryDeviceInterfaceNames", [], "seed interfaces"),
             ("ipPools", [], "IP pools"),
             ("discoveryLevel", 0, "Invalid discoveryLevel"),
+            ("discoveryLevel", True, "Invalid discoveryLevel"),
             ("discoveryTimeout", 1, "Invalid discoveryTimeout"),
         ):
             with self.subTest(field=field):
@@ -413,6 +415,12 @@ class TestLanAutomationPlaybookGenerator(unittest.TestCase):
         result = self.run_module(_ansible_check_mode=True, file_path=str(path))
         self.assertTrue(result["changed"])
         self.assertFalse(path.parent.exists())
+
+    def test_file_path_uses_ansible_path_expansion(self):
+        with patch.dict(os.environ, {"CC_LAN_CAPTURE_TEST_DIR": self.directory.name}):
+            result = self.run_module(file_path="$CC_LAN_CAPTURE_TEST_DIR/capture.yml")
+        self.assertEqual(result["file_path"], str(self.path))
+        self.assertTrue(self.path.is_file())
 
     def test_identical_capture_skips_writing(self):
         self.run_module()

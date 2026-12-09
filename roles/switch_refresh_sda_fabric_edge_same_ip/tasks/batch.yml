@@ -16,7 +16,9 @@
 - name: Validate batch snapshot path
   ansible.builtin.assert:
     that:
-      - not edge_same_ip_batch_stat.stat.exists or (edge_same_ip_batch_stat.stat.isdir | default(false) and not edge_same_ip_batch_stat.stat.islnk | default(false))
+      - >-
+        not edge_same_ip_batch_stat.stat.exists or
+        (edge_same_ip_batch_stat.stat.isdir | default(false) and not edge_same_ip_batch_stat.stat.islnk | default(false))
     fail_msg: Batch snapshot paths must be directories and cannot be symlinks.
 
 - name: Create protected batch snapshot directory
@@ -34,7 +36,9 @@
 - name: Validate saved manifest file type
   ansible.builtin.assert:
     that:
-      - not edge_same_ip_manifest_stat.stat.exists or (edge_same_ip_manifest_stat.stat.isreg | default(false) and not edge_same_ip_manifest_stat.stat.islnk | default(false))
+      - >-
+        not edge_same_ip_manifest_stat.stat.exists or
+        (edge_same_ip_manifest_stat.stat.isreg | default(false) and not edge_same_ip_manifest_stat.stat.islnk | default(false))
       - switch_refresh_sda_fabric_edge_same_ip_phase != 'restore' or edge_same_ip_manifest_stat.stat.exists
     fail_msg: Restore requires an existing regular manifest file captured by phase 1.
 
