@@ -903,6 +903,13 @@ def _host_payload(config, plan, label):
     return entries
 
 
+def edge_same_ip_missing_host_port_ips(config, plan):
+    """List source IPs without captured assignments or channels."""
+    entries = _host_payload(config, dict(plan, allow_empty_host_port_config=True), "original host-port payload")
+    captured_ips = {entry["ip_address"] for entry in entries if entry.get("port_assignments") or entry.get("port_channels")}
+    return sorted(set(plan["ips"]) - captured_ips)
+
+
 def _validate_payloads(plan, payloads):
     _mapping(payloads, "captured payloads", PAYLOAD_NAMES)
     if set(payloads) != set(PAYLOAD_NAMES):
@@ -1527,7 +1534,7 @@ class FilterModule:
             "edge_same_ip_manifest", "edge_same_ip_checkpoint", "edge_same_ip_identity_guard",
             "edge_same_ip_ready", "edge_same_ip_lan_config", "edge_same_ip_lan_execution_config",
             "edge_same_ip_hostname_mismatches",
-            "edge_same_ip_subset", "edge_same_ip_ports_match",
+            "edge_same_ip_subset", "edge_same_ip_ports_match", "edge_same_ip_missing_host_port_ips",
             "edge_same_ip_fabric",
             "edge_same_ip_site_id", "edge_same_ip_fabric_id", "edge_same_ip_old_fabric",
             "edge_same_ip_capture_lan", "edge_same_ip_discovery_config", "edge_same_ip_onboarding_preflight",

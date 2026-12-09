@@ -217,8 +217,30 @@ def execute(module, args):
                 duplicate = state.get("duplicate_host_component")
                 if duplicate:
                     payload.append(deepcopy(next(entry for entry in payload if duplicate in entry)))
-            Path(args["file_path"]).write_text(yaml.safe_dump({"config": payload}, sort_keys=False))
-            result.update(changed=True, status="success")
+            output = Path(args["file_path"])
+            host_port_generator = module in (
+                "sda_host_port_onboarding_playbook_config_generator",
+                "sda_host_port_migration_playbook_config_generator",
+            )
+            cleanup_export_fault = state.get("cleanup_export_fault") if output.name == "cleanup.yml" else None
+            if cleanup_export_fault == "missing_file_and_summary":
+                result["status"] = "ok"
+            elif host_port_generator and not payload:
+                details = {
+                    "status": "ok", "message": "No configurations found for the host-port generator.",
+                    "components_attempted": 2, "components_processed": 0, "components_skipped": 0,
+                }
+                result.update(status="ok", msg=details, response=details)
+            else:
+                if cleanup_export_fault != "missing_file":
+                    output.write_text(yaml.safe_dump({"config": payload}, sort_keys=False))
+                result.update(changed=True, status="success")
+                if host_port_generator:
+                    details = {
+                        "status": "success", "message": "YAML configuration file generated successfully.",
+                        "file_path": str(output), "components_processed": 1, "configurations_count": len(payload),
+                    }
+                    result.update(msg=details, response=details)
         else:
             ips = _ips(args)
             call["targets"] = ips
@@ -641,6 +663,66 @@ def test_missing_source_inventory_in_later_batches_blocks_all_capture_generators
     assert not any(call["module"].endswith("_playbook_config_generator") for call in calls)
     assert _mutations(calls) == []
     assert not any(case.snapshots.glob("*/manifest.json"))
+
+
+@pytest.mark.parametrize("missing_ips", [IPS, IPS[1:]], ids=["empty-export", "partial-export"])
+def test_reports_source_switches_with_no_host_ports_before_migration(tmp_path, missing_ips):
+    case = OfflineRole(tmp_path)
+    case.batch = _generated_batch("discovery")
+    state = case.state()
+    for ip in missing_ips:
+        del state["ports"][ip]
+    case.save_state(state)
+
+    result = case.run("capture_and_remove", success=False)
+
+    assert (
+        "Capture stopped for batch two-edges. No SDA host-port assignments or port channels "
+        f"were captured for source switches: {', '.join(missing_ips)}."
+    ) in result.stdout
+    assert "allow_empty_host_port_config" in result.stdout
+    calls = case.state()["calls"]
+    assert not any(call["module"] == "sda_host_port_migration_playbook_config_generator" for call in calls)
+    assert _mutations(calls) == []
+    assert not case.manifest_path.exists()
+
+
+def test_empty_host_port_capture_completes_when_explicitly_allowed(tmp_path):
+    case = OfflineRole(tmp_path)
+    case.batch = _generated_batch("discovery")
+    case.batch["allow_empty_host_port_config"] = True
+    for mapping in case.batch["device_mapping"]:
+        mapping.pop("interface_migration")
+    state = case.state()
+    state["ports"] = {}
+    case.save_state(state)
+
+    case.run("capture_and_remove")
+
+    manifest = case.manifest()
+    assert manifest["stage"] == "awaiting_ip_release"
+    assert manifest["payloads"]["cleanup"] == []
+    assert manifest["payloads"]["restore"] == []
+    for component in ("cleanup", "restore"):
+        assert yaml.safe_load((case.manifest_path.parent / f"{component}.yml").read_text()) == {"config": []}
+    assert not any(call["module"] == "sda_host_port_onboarding_workflow_manager" for call in case.state()["calls"])
+
+
+@pytest.mark.parametrize("fault", ["missing_file", "missing_file_and_summary"])
+def test_missing_host_port_export_without_empty_result_stops_before_migration(tmp_path, fault):
+    case = OfflineRole(tmp_path)
+    case.batch = _generated_batch("discovery")
+    state = case.state()
+    state["cleanup_export_fault"] = fault
+    case.save_state(state)
+
+    result = case.run("capture_and_remove", success=False)
+
+    assert "Host-port capture did not create cleanup.yml for batch two-edges." in result.stdout
+    calls = case.state()["calls"]
+    assert not any(call["module"] == "sda_host_port_migration_playbook_config_generator" for call in calls)
+    assert _mutations(calls) == []
+    assert not case.manifest_path.exists()
 
 
 @pytest.mark.parametrize("component", ["port_assignments", "port_channels"])

@@ -118,7 +118,79 @@
     file_path: "{{ edge_same_ip_batch_dir }}/cleanup.yml"
     file_mode: overwrite
     config: "{{ edge_same_ip_plan.generator_configs.cleanup }}"
+  register: edge_same_ip_cleanup_export
   no_log: true
+
+- name: Validate source host-port coverage before generating migration configuration
+  when: not edge_same_ip_plan.allow_empty_host_port_config
+  block:
+    - name: Inspect the original host-port export before reading it
+      ansible.builtin.stat:
+        path: "{{ edge_same_ip_batch_dir }}/cleanup.yml"
+        follow: false
+        get_checksum: false
+        get_mime: false
+      register: edge_same_ip_cleanup_stat
+      no_log: true
+
+    - name: Require a regular host-port export when the generator creates a file
+      ansible.builtin.assert:
+        that:
+          - edge_same_ip_cleanup_stat.stat.isreg | default(false)
+          - not (edge_same_ip_cleanup_stat.stat.islnk | default(false))
+        fail_msg: "Host-port capture produced a nonregular cleanup.yml for batch {{ edge_same_ip_plan.name }}."
+        quiet: true
+      when: edge_same_ip_cleanup_stat.stat.exists
+
+    - name: Require a successful empty host-port export result when the file is absent
+      ansible.builtin.assert:
+        that:
+          - edge_same_ip_cleanup_export.status | default('') == 'ok'
+          - not (edge_same_ip_cleanup_export.changed | default(false))
+          - (edge_same_ip_cleanup_export.response | default(none)) is mapping
+          - edge_same_ip_cleanup_export.response.components_attempted | default(-1) == 2
+          - edge_same_ip_cleanup_export.response.components_processed | default(-1) == 0
+          - edge_same_ip_cleanup_export.response.components_skipped | default(-1) == 0
+          - edge_same_ip_cleanup_export.response.file_path is not defined
+        fail_msg: >-
+          Host-port capture did not create cleanup.yml for batch {{ edge_same_ip_plan.name }}.
+          Check the host-port export and snapshot directory.
+        quiet: true
+      when: not edge_same_ip_cleanup_stat.stat.exists
+
+    - name: Protect and read the original host-port export
+      when: edge_same_ip_cleanup_stat.stat.exists
+      no_log: true
+      block:
+        - name: Protect the cleanup export before reading it
+          ansible.builtin.file:
+            path: "{{ edge_same_ip_batch_dir }}/cleanup.yml"
+            state: file
+            mode: '0600'
+
+        - name: Read the original host-port export
+          ansible.builtin.slurp:
+            src: "{{ edge_same_ip_batch_dir }}/cleanup.yml"
+          register: edge_same_ip_cleanup_file
+
+    - name: Identify all source switches with no captured host-port configuration
+      ansible.builtin.set_fact:
+        edge_same_ip_missing_host_port_ips: >-
+          {{ ((edge_same_ip_cleanup_file.content | b64decode | from_yaml).config
+              if edge_same_ip_cleanup_stat.stat.exists else []) |
+             cisco.catalystcenter.edge_same_ip_missing_host_port_ips(edge_same_ip_plan) }}
+      no_log: true
+
+    - name: Require captured host-port configuration for every source switch
+      ansible.builtin.assert:
+        that:
+          - edge_same_ip_missing_host_port_ips | length == 0
+        fail_msg: >-
+          Capture stopped for batch {{ edge_same_ip_plan.name }}. No SDA host-port assignments or port channels
+          were captured for source switches: {{ edge_same_ip_missing_host_port_ips | join(', ') }}.
+          allow_empty_host_port_config is false. If these switches are expected to have no SDA host-port
+          configuration, set allow_empty_host_port_config to true. This run stopped before switch removal.
+        quiet: true
 
 - name: Generate mapped replacement host-port configuration for the entire batch
   cisco.catalystcenter.sda_host_port_migration_playbook_config_generator:
