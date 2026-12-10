@@ -50,6 +50,8 @@
     edge_same_ip_corrections_by_batch: {}
     edge_same_ip_capture_records_by_batch: {}
     edge_same_ip_missing_source_ips: []
+    edge_same_ip_source_fabric_ids: {}
+    edge_same_ip_source_fabric_issues: []
     edge_same_ip_source_root: "{{ switch_refresh_sda_fabric_edge_same_ip_snapshot_dir | regex_replace('/+$', '') }}"
     edge_same_ip_snapshot_root: "{{ switch_refresh_sda_fabric_edge_same_ip_snapshot_dir | regex_replace('/+$', '') }}"
     edge_same_ip_poll_delay: "{{ switch_refresh_sda_fabric_edge_same_ip_poll_interval | int }}"
@@ -184,6 +186,35 @@
             fail_msg: >-
               Capture cannot proceed. Source devices not found in Catalyst Center Inventory:
               {{ edge_same_ip_missing_source_ips | sort | join(', ') }}.
+            quiet: true
+          when: switch_refresh_sda_fabric_edge_same_ip_phase == 'capture_and_remove'
+
+        - name: Check source fabric membership for all fresh capture batches
+          ansible.builtin.include_tasks: preflight_fabric.yml
+          loop: "{{ edge_same_ip_plans }}"
+          loop_control:
+            loop_var: edge_same_ip_batch_plan
+            label: "{{ edge_same_ip_batch_plan.name }}"
+          when:
+            - switch_refresh_sda_fabric_edge_same_ip_phase == 'capture_and_remove'
+            - edge_same_ip_batch_plan.name in edge_same_ip_capture_records_by_batch
+          no_log: true
+
+        - name: Require eligible fabric membership for all fresh source switches
+          ansible.builtin.assert:
+            that:
+              - edge_same_ip_source_fabric_issues | length == 0
+            fail_msg: |
+              Capture cannot proceed. Source fabric membership validation failed.
+              {% for issue in edge_same_ip_source_fabric_issues %}
+              Batch {{ issue.name }} (fabric {{ issue.site }}).
+              {% if issue.missing_ips %}
+              Source switches missing from this fabric: {{ issue.missing_ips | join(', ') }}.
+              {% endif %}
+              {% if issue.unsupported_ips %}
+              Source switches without the EDGE_NODE-only role: {{ issue.unsupported_ips | join(', ') }}.
+              {% endif %}
+              {% endfor %}
             quiet: true
           when: switch_refresh_sda_fabric_edge_same_ip_phase == 'capture_and_remove'
 

@@ -136,7 +136,9 @@ def execute(module, args):
             if not isinstance(args.get("fabricId"), str) or not args["fabricId"].strip():
                 raise TypeError("fabricId must be a non-empty string")
             if state.get("reject_fabric_queries"):
-                raise TypeError("Injected fabric-query contract failure")
+                return dict(result, failed=True, status=503, catalystcenter_response=None,
+                            msg="Injected fabric-query failure")
+            result["status"] = 200
             result["catalystcenter_response"] = {"response": [
                 deepcopy(row) for row in state["fabric_memberships"].values()
                 if row["fabricId"] == args["fabricId"] and row["networkDeviceId"] == args.get("networkDeviceId")]}
@@ -928,15 +930,80 @@ def test_stale_uuid_membership_blocks_legacy_recovery_even_without_inventory(cap
     assert case.manifest()["capture_checksum"] == legacy["capture_checksum"]
 
 
-def test_fabric_query_contract_is_checked_before_old_device_mutations(tmp_path):
+def test_missing_source_fabric_memberships_in_later_batch_block_all_capture_generators(tmp_path):
+    case = OfflineRole(tmp_path)
+    first, later = _generated_batch(), _generated_batch("discovery")
+    first["device_mapping"] = first["device_mapping"][:1]
+    later["name"] = "later-batch"
+    later["allow_empty_host_port_config"] = True
+    later["device_mapping"] = later["device_mapping"][1:]
+    extra_ip = "192.0.2.12"
+    other_source = deepcopy(later["device_mapping"][0])
+    other_source.update(management_ip=extra_ip, replacement_serial_number="FCW2534A112")
+    later["device_mapping"].append(other_source)
+    state = case.state()
+    state["devices"][extra_ip] = dict(
+        state["devices"][IPS[1]], managementIpAddress=extra_ip, id="old-uuid-12",
+        instanceUuid="old-uuid-12", serialNumber="OLD-SERIAL-12", hostname="edge-12.example.test",
+    )
+    state["fabric_memberships"][state["devices"][IPS[1]]["id"]]["fabricId"] = "other-fabric"
+    case.save_state(state)
+
+    result = case.run(
+        "capture_and_remove", success=False, extra={PREFIX + "batches": [first, later]}
+    )
+
+    assert "Capture cannot proceed. Source fabric membership validation failed." in result.stdout
+    assert f"Batch later-batch (fabric {SITE})." in result.stdout
+    assert f"Source switches missing from this fabric: {IPS[1]}, {extra_ip}." in result.stdout
+    assert "without the EDGE_NODE-only role" not in result.stdout
+    calls = case.state()["calls"]
+    queries = [call["args"] for call in calls if call["module"] == "sda_fabric_devices_info"]
+    assert {(query["fabricId"], query["networkDeviceId"]) for query in queries} == {
+        ("fabric-1", device["id"]) for device in state["devices"].values()
+    }
+    assert all("deviceRoles" not in query for query in queries)
+    assert not any(call["module"].endswith("_playbook_config_generator") for call in calls)
+    assert _mutations(calls) == []
+    assert not any(case.snapshots.glob("*/manifest.json"))
+
+
+def test_unsupported_source_fabric_roles_are_reported_before_capture_generators(tmp_path):
+    case = OfflineRole(tmp_path)
+    case.batch = _generated_batch("discovery")
+    state = case.state()
+    state["fabric_memberships"][state["devices"][IPS[0]]["id"]]["deviceRoles"] = ["BORDER_NODE"]
+    state["fabric_memberships"][state["devices"][IPS[1]]["id"]]["deviceRoles"] = ["EDGE_NODE", "CONTROL_PLANE_NODE"]
+    case.save_state(state)
+
+    result = case.run("capture_and_remove", success=False)
+
+    assert "Capture cannot proceed. Source fabric membership validation failed." in result.stdout
+    assert f"Batch two-edges (fabric {SITE})." in result.stdout
+    assert f"Source switches without the EDGE_NODE-only role: {', '.join(IPS)}." in result.stdout
+    assert "Source switches missing from this fabric" not in result.stdout
+    calls = case.state()["calls"]
+    assert not any(call["module"].endswith("_playbook_config_generator") for call in calls)
+    assert _mutations(calls) == []
+    assert not case.manifest_path.exists()
+
+
+def test_failed_source_fabric_query_stops_capture_without_reporting_absence(tmp_path):
     case = OfflineRole(tmp_path)
     state = case.state()
     state["reject_fabric_queries"] = True
     case.save_state(state)
-    case.run("capture_and_remove", success=False)
+
+    result = case.run("capture_and_remove", success=False)
+
+    assert f"Unable to verify source fabric membership for batch two-edges in fabric {SITE}." in result.stdout
+    assert "Source switches missing from this fabric" not in result.stdout
+    assert "Injected fabric-query failure" not in result.stdout
     assert set(case.state()["devices"]) == set(IPS)
-    assert case.manifest()["stage"] == "captured"
-    assert _mutations(case.state()["calls"]) == []
+    calls = case.state()["calls"]
+    assert not any(call["module"].endswith("_playbook_config_generator") for call in calls)
+    assert _mutations(calls) == []
+    assert not case.manifest_path.exists()
 
 
 @pytest.mark.parametrize("failure", ["api_error", "missing", "ambiguous"])

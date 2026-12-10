@@ -89,7 +89,7 @@ def component_entries(config):
 
 
 def raw(items):
-    return {"catalystcenter_response": {"response": items}}
+    return {"status": 200, "catalystcenter_response": {"response": items}}
 
 
 def generated_batch(method="lan_automation"):
@@ -1081,6 +1081,46 @@ class TestSameIpFabricQueries(TestCase):
                 filters.edge_same_ip_old_fabric(raw([row]), "fabric-1", "old-uuid")
         with self.assertRaisesRegex(AnsibleFilterError, "duplicate memberships"):
             filters.edge_same_ip_old_fabric(raw([self.row, self.row]), "fabric-1", "old-uuid")
+
+    def test_source_fabric_membership_reports_missing_and_unsupported_source_ips(self):
+        identities = filters.edge_same_ip_identities(records(), IPS)
+        first = dict(self.row, networkDeviceId=identities[0]["uuid"], deviceRoles=["EDGE_NODE"])
+        second = dict(self.row, networkDeviceId=identities[1]["uuid"], deviceRoles=["EDGE_NODE"])
+        self.assertEqual(
+            filters.edge_same_ip_source_fabric_membership(identities, [raw([first]), raw([second])], "fabric-1"),
+            {"missing_ips": [], "unsupported_ips": []},
+        )
+        self.assertEqual(
+            filters.edge_same_ip_source_fabric_membership(list(reversed(identities)), [raw([]), raw([])], "fabric-1"),
+            {"missing_ips": IPS, "unsupported_ips": []},
+        )
+        for roles in ([], ["BORDER_NODE"], ["EDGE_NODE", "CONTROL_PLANE_NODE"]):
+            second["deviceRoles"] = roles
+            with self.subTest(roles=roles):
+                self.assertEqual(
+                    filters.edge_same_ip_source_fabric_membership(identities, [raw([]), raw([second])], "fabric-1"),
+                    {"missing_ips": [IPS[0]], "unsupported_ips": [IPS[1]]},
+                )
+
+    def test_source_fabric_membership_never_treats_unproven_membership_as_absent(self):
+        identities = filters.edge_same_ip_identities(records(), IPS)
+        row = dict(self.row, networkDeviceId=identities[1]["uuid"], deviceRoles=["EDGE_NODE"])
+        invalid_results = (
+            [raw([])],
+            [raw([]), {}],
+            [raw([]), dict(raw([]), status=503)],
+            [raw([]), dict(raw([]), failed=True)],
+            [raw([]), dict(raw([]), unreachable=True)],
+            [raw([]), raw([dict(row, fabricId="wrong")])],
+            [raw([]), raw([dict(row, networkDeviceId=identities[0]["uuid"])])],
+            [raw([]), raw([row, row])],
+        )
+        for results in invalid_results:
+            with self.subTest(results=results), self.assertRaises(AnsibleFilterError):
+                filters.edge_same_ip_source_fabric_membership(identities, results, "fabric-1")
+        for roles in (None, "EDGE_NODE", [""], [42], ["EDGE_NODE", "EDGE_NODE"]):
+            with self.subTest(roles=roles), self.assertRaisesRegex(AnsibleFilterError, "source fabric device"):
+                filters.edge_same_ip_source_fabric_membership(identities, [raw([]), raw([dict(row, deviceRoles=roles)])], "fabric-1")
 
 
 class TestSameIpIdentityAndPostconditions(TestCase):

@@ -66,6 +66,13 @@
 
 - name: Resolve the fabric scope independently of old device inventory
   ansible.builtin.include_tasks: resolve_fabric.yml
+  when: edge_same_ip_manifest_stat.stat.exists
+
+- name: Use the fabric ID verified for this fresh capture
+  ansible.builtin.set_fact:
+    edge_same_ip_fabric_id: "{{ edge_same_ip_source_fabric_ids[edge_same_ip_plan.name] }}"
+  when: not edge_same_ip_manifest_stat.stat.exists
+  no_log: true
 
 - name: Capture the complete old-switch batch before teardown
   ansible.builtin.include_tasks: capture.yml

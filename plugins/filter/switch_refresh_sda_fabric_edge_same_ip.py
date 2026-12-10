@@ -826,21 +826,53 @@ def edge_same_ip_fabric_id(result, site_id, allow_empty=False):
     return _string(rows[0].get("id"), "fabric ID")
 
 
-def edge_same_ip_old_fabric(result, fabric_id, device_uuid, expected_state="absent"):
-    """Evaluate UUID membership independently of whether inventory still exists."""
+def _uuid_fabric_rows(result, fabric_id, device_uuid):
+    """Validate an exact fabric and device query before interpreting its rows."""
     _string(fabric_id, "fabric ID")
     _string(device_uuid, "old device UUID")
-    if expected_state not in ("present", "absent", "any"):
-        _fail("old fabric expected state must be present, absent or any")
     rows = _api_records(result, "old UUID fabric lookup")
     for row in rows:
         if row.get("fabricId") != fabric_id or row.get("networkDeviceId") != device_uuid:
             _fail("old UUID fabric lookup returned a different fabric or device")
     if len(rows) > 1:
         _fail("old UUID fabric lookup returned duplicate memberships")
+    return rows
+
+
+def edge_same_ip_old_fabric(result, fabric_id, device_uuid, expected_state="absent"):
+    """Evaluate UUID membership independently of whether inventory still exists."""
+    if expected_state not in ("present", "absent", "any"):
+        _fail("old fabric expected state must be present, absent or any")
+    rows = _uuid_fabric_rows(result, fabric_id, device_uuid)
     if expected_state == "any":
         return True
     return bool(rows) if expected_state == "present" else not rows
+
+
+def edge_same_ip_source_fabric_membership(identities, results, fabric_id):
+    """Classify validated source identities by their membership in the target fabric."""
+    identities = _list(identities, "source device identities")
+    results = _list(results, "source fabric query results", nonempty=False)
+    if len(results) != len(identities):
+        _fail("source fabric query results must cover every source device")
+    missing_ips, unsupported_ips = [], []
+    for identity, result in zip(identities, results):
+        identity = _mapping(identity, "source device identity")
+        ip = _ip(identity.get("management_ip"))
+        if _mapping(result, "source fabric query result").get("status") != 200:
+            _fail("source fabric query did not return a successful status")
+        rows = _uuid_fabric_rows(result, fabric_id, identity.get("uuid"))
+        if not rows:
+            missing_ips.append(ip)
+            continue
+        roles = [
+            _string(role, "source fabric device role")
+            for role in _list(rows[0].get("deviceRoles"), "source fabric deviceRoles", nonempty=False)
+        ]
+        _unique(roles, "source fabric device roles")
+        if roles != ["EDGE_NODE"]:
+            unsupported_ips.append(ip)
+    return {"missing_ips": sorted(missing_ips), "unsupported_ips": sorted(unsupported_ips)}
 
 
 def _identity(record):
@@ -851,7 +883,8 @@ def _identity(record):
             "hostname": _string(record.get("hostname"), "device hostname")}
 
 
-def _identities(records, ips, complete=True):
+def edge_same_ip_identities(records, ips, complete=True):
+    """Normalize unique device identities and validate the requested IP scope."""
     identities = [_identity(record) for record in _list(records, "device records", nonempty=False)]
     found_ips = [identity["management_ip"] for identity in identities]
     _unique(found_ips, "inventory response management IPs")
@@ -1020,7 +1053,7 @@ def _capture_checksum(manifest):
 def edge_same_ip_snapshot(plan, records, payloads, controller, fabric_id=None, lan_config=None):
     """Freeze original identities and both original and mapped workflow payloads."""
     fabric_id = _string(fabric_id, "fabric ID")
-    identities = _identities(records, plan["ips"])
+    identities = edge_same_ip_identities(records, plan["ips"])
     _validate_original_identities(identities, plan)
     payloads = _validate_payloads(plan, payloads)
     manifest = {"schema_version": 2, "controller": _string(controller, "controller"), "fabric_id": fabric_id,
@@ -1077,13 +1110,13 @@ def edge_same_ip_manifest(manifest, plan, controller):
             or isinstance(manifest.get("stage_index"), bool)
             or manifest.get("stage_index") != _stage_index(manifest["stage"])):
         _fail("saved manifest stage is invalid")
-    originals = _identities(manifest.get("old_devices"), plan["ips"])
+    originals = edge_same_ip_identities(manifest.get("old_devices"), plan["ips"])
     _validate_original_identities(originals, plan)
     _validate_payloads(plan, manifest.get("payloads"))
     hashes = _mapping(manifest.get("hashes"), "saved payload hashes", PAYLOAD_NAMES)
     if set(hashes) != set(PAYLOAD_NAMES) or any(hashes[name] != _hash(manifest["payloads"][name]) for name in PAYLOAD_NAMES):
         _fail("saved payload checksum mismatch")
-    replacements = _identities(manifest.get("replacement_devices"), plan["ips"], complete=False)
+    replacements = edge_same_ip_identities(manifest.get("replacement_devices"), plan["ips"], complete=False)
     if manifest["stage_index"] >= STAGES.index("inventory_ready") and len(replacements) != len(plan["ips"]):
         _fail("saved replacement identities are incomplete")
     if replacements:
@@ -1254,7 +1287,7 @@ def edge_same_ip_checkpoint(manifest, stage, replacements=None):
         _fail("a saved checkpoint cannot move backwards")
     result = deepcopy(manifest)
     if replacements is not None and replacements:
-        identities = _identities(replacements, manifest["ips"])
+        identities = edge_same_ip_identities(replacements, manifest["ips"])
         edge_same_ip_identity_guard(identities, manifest, "new")
         result["replacement_devices"] = identities
     if _stage_index(stage) >= STAGES.index("inventory_ready") and len(result.get("replacement_devices", [])) != len(manifest["ips"]):
@@ -1268,7 +1301,7 @@ def edge_same_ip_identity_guard(records, manifest, kind="old"):
     """Reject a reused IP belonging to the wrong physical device."""
     if kind not in ("old", "new"):
         _fail("identity kind must be old or new")
-    found = _identities(records, manifest["ips"], complete=False)
+    found = edge_same_ip_identities(records, manifest["ips"], complete=False)
     originals = {item["management_ip"]: item for item in manifest["old_devices"]}
     replacements = {item["management_ip"]: item for item in manifest.get("replacement_devices", [])}
     for identity in found:
@@ -1530,13 +1563,13 @@ class FilterModule:
 
     def filters(self):
         return {name: globals()[name] for name in (
-            "edge_same_ip_plan", "edge_same_ip_devices", "edge_same_ip_snapshot",
+            "edge_same_ip_plan", "edge_same_ip_devices", "edge_same_ip_identities", "edge_same_ip_snapshot",
             "edge_same_ip_manifest", "edge_same_ip_checkpoint", "edge_same_ip_identity_guard",
             "edge_same_ip_ready", "edge_same_ip_lan_config", "edge_same_ip_lan_execution_config",
             "edge_same_ip_hostname_mismatches",
             "edge_same_ip_subset", "edge_same_ip_ports_match", "edge_same_ip_missing_host_port_ips",
             "edge_same_ip_fabric",
-            "edge_same_ip_site_id", "edge_same_ip_fabric_id", "edge_same_ip_old_fabric",
+            "edge_same_ip_site_id", "edge_same_ip_fabric_id", "edge_same_ip_old_fabric", "edge_same_ip_source_fabric_membership",
             "edge_same_ip_capture_lan", "edge_same_ip_discovery_config", "edge_same_ip_onboarding_preflight",
             "edge_same_ip_active_session_ids", "edge_same_ip_recovery_lan_idle",
         )}
