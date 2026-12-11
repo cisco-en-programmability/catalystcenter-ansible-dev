@@ -15,6 +15,9 @@ from __future__ import absolute_import, division, print_function
 __metaclass__ = type
 
 from unittest.mock import Mock, patch
+
+from requests.exceptions import ReadTimeout
+
 from ansible_collections.cisco.catalystcenter.plugins.modules import (
     swim_workflow_manager,
 )
@@ -1324,6 +1327,57 @@ class TestswimWorkflowManager(TestCatalystModule):
                 self.assertIn(message, result["msg"])
                 self.assertFalse(result.get("changed", False))
                 self.assertEqual(self._get_legacy_activation_requests(), [])
+
+    def test_smu_activation_distinguishes_lookup_failures_from_no_matches(self):
+        """Only an explicit empty response reports a missing SMU."""
+        base_image = "cat9k_iosxe.17.12.05.SPA.bin"
+        smu_image = "cat9k_iosxe.17.12.05.CSCaa00001.SPA.smu.bin"
+        private_detail = "internal diagnostic detail"
+        lookup_cases = (
+            ("api_error", Exception("HTTP 503: " + private_detail), "Failed to query"),
+            ("timeout", ReadTimeout(private_detail), "Failed to query"),
+            ("empty", {"response": []}, "was not found"),
+            ("missing_response", {}, "Invalid Image Repository response"),
+            ("duplicate", {"response": [{}, {}]}, "Multiple Image Repository matches"),
+            ("missing_uuid", {"response": [{}]}, "returned no UUID"),
+        )
+
+        for version in ("2.3.7.9", "2.3.7.10"):
+            for target in ({"device_ip_address": "192.0.2.10"}, {}):
+                for case, lookup_outcome, expected_message in lookup_cases:
+                    with self.subTest(version=version, single_device=bool(target), case=case):
+                        self._set_smu_activation_args(
+                            version,
+                            image_name=base_image,
+                            smu_image_names=[smu_image],
+                            force_activation=True,
+                            **target,
+                        )
+
+                        def exec_api(*, function, params, outcome=lookup_outcome, **kwargs):
+                            self.assertEqual(function, "get_software_image_details")
+                            if params["image_name"] == base_image:
+                                return {"response": [{"imageUuid": "base-image-uuid"}]}
+                            self.assertEqual(params["image_name"], smu_image)
+                            if isinstance(outcome, Exception):
+                                raise outcome
+                            return outcome
+
+                        self.run_catalystcenter_exec.side_effect = exec_api
+                        with patch.multiple(
+                            swim_workflow_manager.Swim,
+                            get_device_id=lambda *_args: "device-1",
+                            get_device_uuids=Mock(return_value=["device-1", "device-2"]),
+                            get_device_ip_from_id=lambda *_args: "192.0.2.10",
+                        ):
+                            result = self.execute_module(changed=False, failed=True)
+
+                        self.assertIn(expected_message, result["msg"])
+                        self.assertIn(smu_image, result["msg"])
+                        self.assertEqual("not found" in result["msg"], case == "empty")
+                        self.assertNotIn(private_detail, result["msg"])
+                        self.assertFalse(result.get("changed", False))
+                        self.assertEqual(self._get_legacy_activation_requests(), [])
 
     def test_swim_workflow_manager_playbook_image_activation_device(self):
         """

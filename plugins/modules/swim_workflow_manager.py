@@ -1746,6 +1746,15 @@ class Swim(CatalystCenterBase):
 
         return image_id
 
+    def _get_software_image_details_by_name(self, name):
+        """Query the Image Repository for a named image."""
+        return self.catalystcenter._exec(
+            family="software_image_management_swim",
+            function="get_software_image_details",
+            op_modifies=False,
+            params={"image_name": name},
+        )
+
     def get_image_id_v1(self, name):
         """
         Retrieve the unique image ID based on the provided image name.
@@ -1756,18 +1765,12 @@ class Swim(CatalystCenterBase):
             str or None: The unique image ID (UUID) if a single matching image is found, otherwise None.
         Description:
             This function sends a request to Cisco Catalyst Center to retrieve details about a software image based on its name.
-            It extracts and returns the image ID if a single matching image is found. If no image or multiple
-            images are found with the same name, it raises an exception.
+            It returns None when the lookup fails or does not return a unique image UUID.
         """
 
         self.log("Attempting to find image ID for image with name: '{0}'".format(name), "DEBUG")
         try:
-            image_response = self.catalystcenter._exec(
-                family="software_image_management_swim",
-                function="get_software_image_details",
-                op_modifies=False,
-                params={"image_name": name},
-            )
+            image_response = self._get_software_image_details_by_name(name)
 
             self.log("Received API response from 'get_software_image_details': {0}".format(str(image_response)), "DEBUG")
 
@@ -1795,6 +1798,34 @@ class Swim(CatalystCenterBase):
         except Exception as e:
             self.log("An exception occurred while retrieving image ID for '{0}': {1}".format(name, str(e)), "ERROR")
             return None
+
+    def _get_smu_image_id(self, name):
+        """Return (image UUID, None) on success or (None, error message) on failure."""
+        self.log("Looking up SMU image {0!r} in the Image Repository.".format(name), "DEBUG")
+        try:
+            image_response = self._get_software_image_details_by_name(name)
+        except Exception:
+            return None, (
+                "Failed to query the Image Repository for SMU image {0!r}. "
+                "Check Catalyst Center connectivity and permissions."
+            ).format(name)
+
+        images = image_response.get("response") if isinstance(image_response, dict) else None
+        if not isinstance(images, list):
+            return None, "Invalid Image Repository response for SMU image {0!r}.".format(name)
+
+        if not images:
+            return None, "SMU image {0!r} was not found in the Image Repository.".format(name)
+
+        if len(images) > 1:
+            return None, "Multiple Image Repository matches for SMU image {0!r}.".format(name)
+
+        image = images[0]
+        image_id = image.get("imageUuid") if isinstance(image, dict) else None
+        if not isinstance(image_id, str) or not image_id.strip():
+            return None, "The Image Repository returned no UUID for SMU image {0!r}.".format(name)
+
+        return image_id, None
 
     def get_cco_image_id(self, cco_image_name):
         """
@@ -6587,11 +6618,9 @@ class Swim(CatalystCenterBase):
                 return self.set_operation_result("failed", False, self.msg, "ERROR")
 
             for smu_image_name in dict.fromkeys(smu_image_names):
-                smu_image_id = self.get_image_id_v1(smu_image_name)
-                if not smu_image_id:
-                    self.msg = "Could not resolve SMU image {0!r} in the Image Repository.".format(
-                        smu_image_name
-                    )
+                smu_image_id, lookup_error = self._get_smu_image_id(smu_image_name)
+                if lookup_error:
+                    self.msg = lookup_error
                     return self.set_operation_result("failed", False, self.msg, "ERROR")
                 smu_image_ids.append(smu_image_id)
 
