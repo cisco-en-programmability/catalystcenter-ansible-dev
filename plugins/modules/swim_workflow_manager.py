@@ -1661,6 +1661,12 @@ class Swim(CatalystCenterBase):
             activation_details = config.get("image_activation_details") or {}
             smu_image_names = activation_details.get("smu_image_names", [])
             field_path = "config[{0}].image_activation_details.smu_image_names".format(index)
+            self.log(
+                "Validating {0} (input type: {1}).".format(
+                    field_path, type(smu_image_names).__name__
+                ),
+                "DEBUG",
+            )
             if not isinstance(smu_image_names, list) or any(
                 not isinstance(name, str) or not name.strip() for name in smu_image_names
             ):
