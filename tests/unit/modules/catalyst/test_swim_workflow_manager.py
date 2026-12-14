@@ -1223,7 +1223,7 @@ class TestswimWorkflowManager(TestCatalystModule):
         }
         smu_uuids = [image_uuids[name] for name in smu_names]
 
-        for version in ("2.3.7.9", "2.3.7.10"):
+        for version in ("2.3.7.9", "2.3.7.10", "2.3.7.11", "2.3.7.12"):
             for device_uuids in (["device-1"], list(device_ips)):
                 with self.subTest(version=version, device_count=len(device_uuids)):
                     single_device = len(device_uuids) == 1
@@ -1294,13 +1294,16 @@ class TestswimWorkflowManager(TestCatalystModule):
         available_smu = "cat9k_iosxe.17.12.05.CSCaa00001.SPA.smu.bin"
         missing_smu = "cat9k_iosxe.17.12.05.CSCaa00002.SPA.smu.bin"
         missing_image = "cat9k_iosxe.17.12.06.SPA.bin"
+        unsupported_version = "2.3.7.9, 2.3.7.10, 2.3.7.11, and 2.3.7.12"
         for version, image_name, smu_names, message in (
             ("2.3.7.9", base_image, available_smu, "smu_image_names"),
             ("2.3.7.9", base_image, [" "], "smu_image_names"),
             ("2.3.7.9", base_image, [available_smu, missing_smu], missing_smu),
             ("2.3.7.9", None, [available_smu], "image_name"),
             ("2.3.7.9", missing_image, [available_smu], missing_image),
-            ("3.1.3.0", base_image, [available_smu], "2.3.7.9 and 2.3.7.10"),
+            ("2.3.7.8", base_image, [available_smu], unsupported_version),
+            ("2.3.8.0", base_image, [available_smu], unsupported_version),
+            ("3.1.3.0", base_image, [available_smu], unsupported_version),
         ):
             with self.subTest(version=version, image_name=image_name, smu_names=smu_names):
                 self._set_smu_activation_args(

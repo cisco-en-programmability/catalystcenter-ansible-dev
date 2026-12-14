@@ -616,8 +616,10 @@ options:
               image to be distributed.
             type: str
           sub_package_images:
-            description: Specifies a list of SWIM sub-package
-              image names.
+            description:
+              - Names of SWIM sub-package images to distribute.
+              - To distribute an APSP, include its imported filename and
+                target the compatible wireless LAN controller.
             type: list
             elements: str
           device_serial_number:
@@ -863,16 +865,19 @@ options:
               image to be activated.
             type: str
           sub_package_images:
-            description: Specifies a list of SWIM sub-package
-              image names.
+            description:
+              - Names of SWIM sub-package images to activate.
+              - To activate an APSP, include its imported filename and target
+                the compatible wireless LAN controller.
             type: list
             elements: str
           smu_image_names:
             description:
               - Names of imported Software Maintenance Update (SMU) images
                 in the Catalyst Center Image Repository.
-              - Supported on Catalyst Center 2.3.7.9 and 2.3.7.10. A non-empty
-                list requires the associated base C(image_name).
+              - Supported on Catalyst Center 2.3.7.9, 2.3.7.10, 2.3.7.11,
+                and 2.3.7.12.
+                A non-empty list requires the associated base C(image_name).
               - The workflow resolves the names to UUIDs and adds them to the
                 base image activation request. An omitted or empty list sends
                 no SMU UUIDs.
@@ -1499,6 +1504,22 @@ EXAMPLES = r"""
           distribute_if_needed: true
           schedule_validate: false
 
+- name: Activate a base image and APSP on a wireless LAN controller
+  cisco.catalystcenter.swim_workflow_manager:
+    catalystcenter_host: "{{ catalystcenter_host }}"
+    catalystcenter_username: "{{ catalystcenter_username }}"
+    catalystcenter_password: "{{ catalystcenter_password }}"
+    catalystcenter_version: "{{ catalystcenter_version }}"
+    config:
+      - image_activation_details:
+          device_ip_address: 192.0.2.20
+          image_name: "{{ wlc_image_filename }}"
+          sub_package_images:
+            - "{{ wlc_apsp_filename }}"
+          activate_lower_image_version: false
+          device_upgrade_mode: install
+          distribute_if_needed: true
+
 - name: Delete image from Cisco Catalyst Center for v3.1.3.0.
   cisco.catalystcenter.swim_workflow_manager:
     catalystcenter_host: "{{catalystcenter_host}}"
@@ -1572,7 +1593,7 @@ class Swim(CatalystCenterBase):
     """Class containing member attributes for Swim workflow_manager module"""
 
     BULK_REQUEST_LIMIT = 500
-    SMU_ACTIVATION_VERSIONS = ("2.3.7.9", "2.3.7.10")
+    SMU_ACTIVATION_VERSIONS = ("2.3.7.9", "2.3.7.10", "2.3.7.11", "2.3.7.12")
 
     def __init__(self, module):
         super().__init__(module)
@@ -1588,9 +1609,9 @@ class Swim(CatalystCenterBase):
         self.activation_ineligible_devices = {}
 
     def get_catalystcenter_params(self, params):
-        """Use the 2.3.7.9 SDK API for the 2.3.7.10 appliance release."""
+        """Use the 2.3.7.9 SDK profile for supported 2.3.7.x appliance releases."""
         sdk_params = super().get_catalystcenter_params(params)
-        if sdk_params["catalystcenter_version"] == "2.3.7.10":
+        if sdk_params["catalystcenter_version"] in self.SMU_ACTIVATION_VERSIONS:
             sdk_params["catalystcenter_version"] = "2.3.7.9"
         return sdk_params
 
@@ -1648,9 +1669,10 @@ class Swim(CatalystCenterBase):
 
             if smu_image_names:
                 if self.get_ccc_version() not in self.SMU_ACTIVATION_VERSIONS:
-                    self.msg = "{0} is supported on Catalyst Center 2.3.7.9 and 2.3.7.10.".format(
-                        field_path
-                    )
+                    self.msg = (
+                        "{0} is supported on Catalyst Center "
+                        "2.3.7.9, 2.3.7.10, 2.3.7.11, and 2.3.7.12."
+                    ).format(field_path)
                     return self.set_operation_result("failed", False, self.msg, "ERROR")
 
                 image_name = activation_details.get("image_name")
