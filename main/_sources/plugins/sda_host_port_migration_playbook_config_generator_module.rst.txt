@@ -68,6 +68,7 @@ Synopsis
 
 - Generates YAML configuration compatible with \ :literal:`sda\_host\_port\_onboarding\_workflow\_manager`\  by reading port assignments and port channels from a source device and targeting a destination device.
 - Supports 1:1 interface migration by default.
+- Supports identical source and destination IPs for device replacement. Generate the payload while the source device is available and apply it after the replacement device is ready at that IP.
 - Supports partial interface remap with \ :literal:`interface\_mappings`\ . Source interfaces listed in mappings are remapped only when they exist in the source device's extracted port assignments or port channel member interfaces. Unmapped interfaces keep the same interface name unless \ :literal:`only\_mapped\_interfaces`\  is enabled.
 
 

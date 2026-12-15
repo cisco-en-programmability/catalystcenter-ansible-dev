@@ -634,6 +634,7 @@ Modules
 * :ref:`lan_automation_delete module <ansible_collections.cisco.catalystcenter.lan_automation_delete_module>` -- Resource module for Lan Automation Delete
 * :ref:`lan_automation_log_by_serial_number_info module <ansible_collections.cisco.catalystcenter.lan_automation_log_by_serial_number_info_module>` -- Information module for Lan Automation Log By Serial Number
 * :ref:`lan_automation_log_info module <ansible_collections.cisco.catalystcenter.lan_automation_log_info_module>` -- Information module for Lan Automation Log
+* :ref:`lan_automation_playbook_config_generator module <ansible_collections.cisco.catalystcenter.lan_automation_playbook_config_generator_module>` -- Generate LAN automation configuration for replacement devices
 * :ref:`lan_automation_port_channels module <ansible_collections.cisco.catalystcenter.lan_automation_port_channels_module>` -- Resource module for Lan Automation Port Channels
 * :ref:`lan_automation_port_channels_id_add_link module <ansible_collections.cisco.catalystcenter.lan_automation_port_channels_id_add_link_module>` -- Resource module for Lan Automation Port Channels Id Add Link
 * :ref:`lan_automation_port_channels_id_remove_link module <ansible_collections.cisco.catalystcenter.lan_automation_port_channels_id_remove_link_module>` -- Resource module for Lan Automation Port Channels Id Remove Link
@@ -1153,6 +1154,7 @@ Modules
 * :ref:`swim_workflow_manager module <ansible_collections.cisco.catalystcenter.swim_workflow_manager_module>` -- Module to manage SWIM (Software Image Management) operations in Cisco Catalyst Center
 * :ref:`switch_refresh_non_fabric_playbook_config_generator module <ansible_collections.cisco.catalystcenter.switch_refresh_non_fabric_playbook_config_generator_module>` -- Generate a ready-to-run deploy config for a non-fabric switch refresh.
 * :ref:`switch_refresh_non_fabric_workflow_manager module <ansible_collections.cisco.catalystcenter.switch_refresh_non_fabric_workflow_manager_module>` -- Deploy a non-fabric switch refresh onto the replacement switch.
+* :ref:`switch_refresh_sda_fabric_edge_same_ip_repair module <ansible_collections.cisco.catalystcenter.switch_refresh_sda_fabric_edge_same_ip_repair_module>` -- Prepare a recovery snapshot for an SDA edge switch serial correction
 * :ref:`switches_configs_deployed_layer2_count_info module <ansible_collections.cisco.catalystcenter.switches_configs_deployed_layer2_count_info_module>` -- Information module for Switches Configs Deployed Layer2 Count
 * :ref:`switches_configs_deployed_layer2_info module <ansible_collections.cisco.catalystcenter.switches_configs_deployed_layer2_info_module>` -- Information module for Switches Configs Deployed Layer2
 * :ref:`switches_configs_deployed_layer3_count_info module <ansible_collections.cisco.catalystcenter.switches_configs_deployed_layer3_count_info_module>` -- Information module for Switches Configs Deployed Layer3 Count
@@ -2192,6 +2194,7 @@ Modules
     lan_automation_delete_module
     lan_automation_log_by_serial_number_info_module
     lan_automation_log_info_module
+    lan_automation_playbook_config_generator_module
     lan_automation_port_channels_module
     lan_automation_port_channels_id_add_link_module
     lan_automation_port_channels_id_remove_link_module
@@ -2711,6 +2714,7 @@ Modules
     swim_workflow_manager_module
     switch_refresh_non_fabric_playbook_config_generator_module
     switch_refresh_non_fabric_workflow_manager_module
+    switch_refresh_sda_fabric_edge_same_ip_repair_module
     switches_configs_deployed_layer2_count_info_module
     switches_configs_deployed_layer2_info_module
     switches_configs_deployed_layer3_count_info_module
