@@ -866,23 +866,14 @@ options:
             type: str
           sub_package_images:
             description:
-              - Names of SWIM sub-package images to activate.
+              - Names of imported SWIM sub-package images to activate.
+              - On Catalyst Center 2.3.7.9, 2.3.7.10, 2.3.7.11, and 2.3.7.12,
+                images classified as SMU or PSIRT SMU in the Image Repository
+                are activated with the associated base C(image_name).
+              - Set C(force_activation) to C(true) to apply an SMU to a device
+                that reports its base image as compliant.
               - To activate an APSP, include its imported filename and target
                 the compatible wireless LAN controller.
-            type: list
-            elements: str
-          smu_image_names:
-            description:
-              - Names of imported Software Maintenance Update (SMU) images
-                in the Catalyst Center Image Repository.
-              - Supported on Catalyst Center 2.3.7.9, 2.3.7.10, 2.3.7.11,
-                and 2.3.7.12.
-                A non-empty list requires the associated base C(image_name).
-              - The workflow resolves the names to UUIDs and adds them to the
-                base image activation request. An omitted or empty list sends
-                no SMU UUIDs.
-              - Set C(force_activation) to C(true) when deliberately applying
-                an SMU to a device that reports its base image as compliant.
             type: list
             elements: str
           device_serial_number:
@@ -1354,7 +1345,7 @@ EXAMPLES = r"""
       - image_activation_details:
           device_ip_address: 192.0.2.10
           image_name: cat9k_iosxe.17.12.01.SPA.bin
-          smu_image_names:
+          sub_package_images:
             - cat9k_iosxe.17.12.01.CSCxx12345.SPA.smu.bin
           activate_lower_image_version: false
           device_upgrade_mode: install
@@ -1594,6 +1585,10 @@ class Swim(CatalystCenterBase):
 
     BULK_REQUEST_LIMIT = 500
     SMU_ACTIVATION_VERSIONS = ("2.3.7.9", "2.3.7.10", "2.3.7.11", "2.3.7.12")
+    SMU_IMAGE_TYPES = ("SMU", "PSIRT_SMU")
+    IMAGE_CATALOG_TYPES = SMU_IMAGE_TYPES + (
+        "SYSTEM", "SUBPACKAGE", "APSP", "APDP", "ROMMON_SW"
+    )
 
     def __init__(self, module):
         super().__init__(module)
@@ -1657,33 +1652,33 @@ class Swim(CatalystCenterBase):
             self.status = "failed"
             return self
 
-        for index, config in enumerate(valid_temp, start=1):
-            activation_details = config.get("image_activation_details") or {}
-            smu_image_names = activation_details.get("smu_image_names", [])
-            field_path = "config[{0}].image_activation_details.smu_image_names".format(index)
-            self.log(
-                "Validating {0} (input type: {1}).".format(
-                    field_path, type(smu_image_names).__name__
-                ),
-                "DEBUG",
-            )
-            if not isinstance(smu_image_names, list) or any(
-                not isinstance(name, str) or not name.strip() for name in smu_image_names
-            ):
-                self.msg = "{0} must be a list of non-empty image names.".format(field_path)
-                return self.set_operation_result("failed", False, self.msg, "ERROR")
+        if self.get_ccc_version() in self.SMU_ACTIVATION_VERSIONS:
+            for index, config in enumerate(valid_temp, start=1):
+                activation_details = config.get("image_activation_details") or {}
+                sub_package_images = activation_details.get("sub_package_images")
+                if sub_package_images is None:
+                    continue
 
-            if smu_image_names:
-                if self.get_ccc_version() not in self.SMU_ACTIVATION_VERSIONS:
-                    self.msg = (
-                        "{0} is supported on Catalyst Center "
-                        "2.3.7.9, 2.3.7.10, 2.3.7.11, and 2.3.7.12."
-                    ).format(field_path)
+                field_path = "config[{0}].image_activation_details.sub_package_images".format(index)
+                self.log(
+                    "Validating {0} (input type: {1}).".format(
+                        field_path, type(sub_package_images).__name__
+                    ),
+                    "DEBUG",
+                )
+                if not isinstance(sub_package_images, list) or any(
+                    not isinstance(name, str) or not name.strip() for name in sub_package_images
+                ):
+                    self.msg = "{0} must be a list of non-empty image names.".format(field_path)
                     return self.set_operation_result("failed", False, self.msg, "ERROR")
 
                 image_name = activation_details.get("image_name")
-                if not isinstance(image_name, str) or not image_name.strip():
-                    self.msg = "{0} requires a base image_name.".format(field_path)
+                if (
+                    sub_package_images
+                    and image_name is not None
+                    and not isinstance(image_name, str)
+                ):
+                    self.msg = "The base image_name for {0} must be a string.".format(field_path)
                     return self.set_operation_result("failed", False, self.msg, "ERROR")
 
         self.validated_config = valid_temp
@@ -1827,33 +1822,77 @@ class Swim(CatalystCenterBase):
             self.log("An exception occurred while retrieving image ID for '{0}': {1}".format(name, str(e)), "ERROR")
             return None
 
-    def _get_smu_image_id(self, name):
-        """Return (image UUID, None) on success or (None, error message) on failure."""
-        self.log("Looking up SMU image {0!r} in the Image Repository.".format(name), "DEBUG")
+    def _get_sub_package_image_type(self, name):
+        """Resolve an image type when the legacy lookup returns a generic type."""
+        self.log("Looking up the catalog type for sub-package {0!r}.".format(name), "DEBUG")
+        try:
+            response = self.catalystcenter._exec(
+                family="software_image_management_swim",
+                function="returns_list_of_software_images",
+                op_modifies=False,
+                params={"name": name, "imported": True},
+            )
+        except Exception:
+            return None, (
+                "Failed to query the image catalog for sub-package {0!r}. "
+                "Check Catalyst Center connectivity and permissions."
+            ).format(name)
+
+        images = response.get("response") if isinstance(response, dict) else None
+        if not isinstance(images, list):
+            return None, "Invalid image catalog response for sub-package {0!r}.".format(name)
+
+        # The catalog's name filter also returns partial matches.
+        matches = [
+            image for image in images if isinstance(image, dict) and image.get("name") == name
+        ]
+        if len(matches) != 1 or matches[0].get("imageType") not in self.IMAGE_CATALOG_TYPES:
+            return None, (
+                "Could not determine a unique image type for sub-package {0!r}."
+            ).format(name)
+
+        return matches[0]["imageType"], None
+
+    def _get_activation_sub_package(self, name):
+        """Return the legacy image UUID, catalog type, and any lookup error."""
+        self.log("Looking up sub-package {0!r} in the Image Repository.".format(name), "DEBUG")
         try:
             image_response = self._get_software_image_details_by_name(name)
         except Exception:
-            return None, (
-                "Failed to query the Image Repository for SMU image {0!r}. "
+            return None, None, (
+                "Failed to query the Image Repository for sub-package {0!r}. "
                 "Check Catalyst Center connectivity and permissions."
             ).format(name)
 
         images = image_response.get("response") if isinstance(image_response, dict) else None
         if not isinstance(images, list):
-            return None, "Invalid Image Repository response for SMU image {0!r}.".format(name)
+            return None, None, "Invalid Image Repository response for sub-package {0!r}.".format(
+                name
+            )
 
         if not images:
-            return None, "SMU image {0!r} was not found in the Image Repository.".format(name)
+            return None, None, "Sub-package {0!r} was not found in the Image Repository.".format(
+                name
+            )
 
         if len(images) > 1:
-            return None, "Multiple Image Repository matches for SMU image {0!r}.".format(name)
+            return None, None, "Multiple Image Repository matches for sub-package {0!r}.".format(
+                name
+            )
 
         image = images[0]
         image_id = image.get("imageUuid") if isinstance(image, dict) else None
         if not isinstance(image_id, str) or not image_id.strip():
-            return None, "The Image Repository returned no UUID for SMU image {0!r}.".format(name)
+            return None, None, (
+                "The Image Repository returned no UUID for sub-package {0!r}."
+            ).format(name)
 
-        return image_id, None
+        image_type = image.get("imageType")
+        if image_type in self.IMAGE_CATALOG_TYPES:
+            return image_id, image_type, None
+
+        image_type, lookup_error = self._get_sub_package_image_type(name)
+        return image_id, image_type, lookup_error
 
     def get_cco_image_id(self, cco_image_name):
         """
@@ -6626,31 +6665,38 @@ class Swim(CatalystCenterBase):
 
         self.log("Fetching image activation parameters from playbook.", "INFO")
 
-        all_images_for_activation = []
-        all_images_for_activation.append(image_name)
-
-        if sub_package_images:
-            all_images_for_activation.extend([str(img) for img in sub_package_images])
-
-        image_ids = {
-            image: self.get_image_id_v1(image) for image in all_images_for_activation
-        }
-
-        smu_image_names = activation_details.get("smu_image_names", [])
         smu_image_ids = []
-        if smu_image_names:
-            if not image_ids.get(image_name):
+        if sub_package_images and self.get_ccc_version() in self.SMU_ACTIVATION_VERSIONS:
+            sub_package_ids = {}
+            for package_name in dict.fromkeys(sub_package_images):
+                package_id, image_type, lookup_error = self._get_activation_sub_package(
+                    package_name
+                )
+                if lookup_error:
+                    self.msg = lookup_error
+                    return self.set_operation_result("failed", False, self.msg, "ERROR")
+                if image_type in self.SMU_IMAGE_TYPES:
+                    smu_image_ids.append(package_id)
+                else:
+                    sub_package_ids[package_name] = package_id
+
+            if smu_image_ids and (not image_name or not image_name.strip()):
+                self.msg = "SMU activation requires a base image_name."
+                return self.set_operation_result("failed", False, self.msg, "ERROR")
+
+            image_ids = {image_name: self.get_image_id_v1(image_name), **sub_package_ids}
+            if smu_image_ids and not image_ids[image_name]:
                 self.msg = "Could not resolve base image {0!r} for SMU activation.".format(
                     image_name
                 )
                 return self.set_operation_result("failed", False, self.msg, "ERROR")
-
-            for smu_image_name in dict.fromkeys(smu_image_names):
-                smu_image_id, lookup_error = self._get_smu_image_id(smu_image_name)
-                if lookup_error:
-                    self.msg = lookup_error
-                    return self.set_operation_result("failed", False, self.msg, "ERROR")
-                smu_image_ids.append(smu_image_id)
+        else:
+            all_images_for_activation = [image_name]
+            if sub_package_images:
+                all_images_for_activation.extend(str(img) for img in sub_package_images)
+            image_ids = {
+                image: self.get_image_id_v1(image) for image in all_images_for_activation
+            }
 
         uses_legacy_activation = (
             self.compare_catalystcenter_versions(self.get_ccc_version(), "3.1.3.0") < 0
