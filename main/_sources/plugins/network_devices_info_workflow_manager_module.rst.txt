@@ -42,7 +42,7 @@ cisco.catalystcenter.network_devices_info_workflow_manager module -- Gather fact
 .. Collection note
 
 .. note::
-    This module is part of the `cisco.catalystcenter collection <https://galaxy.ansible.com/cisco/catalystcenter>`_ (version 2.14.0).
+    This module is part of the `cisco.catalystcenter collection <https://galaxy.ansible.com/cisco/catalystcenter>`_ (version 2.15.0).
 
     To install it, use: :code:`ansible-galaxy collection install cisco.catalystcenter`.
     You need further requirements to be able to use this module,
@@ -75,6 +75,8 @@ Synopsis
 - Supports output to a file using the \ :literal:`output\_file\_info`\  option. Output can be JSON or YAML, with user-defined file path, file mode (overwrite or append), and optional timestamp.
 - If \ :literal:`output\_file\_info`\  is provided, results are written to the file; otherwise, results are returned in the Ansible output.
 - Returns structured results for each requested information type, or an empty list if no devices match the filters after all retries.
+- By default, success reports information retrieval even when device collection is incomplete.
+- Supply \ :literal:`collectionStatus`\ , \ :literal:`managementState`\ , or both to require matching states before gathering completes.
 - This module is tagged as a facts/info module and is safe to use in check mode.
 
 
@@ -795,6 +797,44 @@ Parameters
   * - .. raw:: html
 
         <div class="ansible-option-indent"></div><div class="ansible-option-indent"></div><div class="ansible-option-cell">
+        <div class="ansibleOptionAnchor" id="parameter-config/network_devices/collectionStatus"></div>
+
+      .. _ansible_collections.cisco.catalystcenter.network_devices_info_workflow_manager_module__parameter-config/network_devices/collectionstatus:
+
+      .. rst-class:: ansible-option-title
+
+      **collectionStatus**
+
+      .. raw:: html
+
+        <a class="ansibleOptionLink" href="#parameter-config/network_devices/collectionStatus" title="Permalink to this option"></a>
+
+      .. rst-class:: ansible-option-type-line
+
+      :ansible-option-type:`string`
+
+      .. raw:: html
+
+        </div>
+
+    - .. raw:: html
+
+        <div class="ansible-option-indent-desc"></div><div class="ansible-option-indent-desc"></div><div class="ansible-option-cell">
+
+      Optional expected collection status, such as \ :literal:`Managed`\ .
+
+      Enables readiness polling for every selected device. Comparison ignores case and surrounding whitespace.
+
+      Only supplied readiness fields are checked; omitted fields do not enable readiness validation.
+
+
+      .. raw:: html
+
+        </div>
+
+  * - .. raw:: html
+
+        <div class="ansible-option-indent"></div><div class="ansible-option-indent"></div><div class="ansible-option-cell">
         <div class="ansibleOptionAnchor" id="parameter-config/network_devices/device_family"></div>
 
       .. _ansible_collections.cisco.catalystcenter.network_devices_info_workflow_manager_module__parameter-config/network_devices/device_family:
@@ -1187,6 +1227,42 @@ Parameters
       .. rst-class:: ansible-option-line
 
       :ansible-option-default-bold:`Default:` :ansible-option-default:`10`
+
+      .. raw:: html
+
+        </div>
+
+  * - .. raw:: html
+
+        <div class="ansible-option-indent"></div><div class="ansible-option-indent"></div><div class="ansible-option-cell">
+        <div class="ansibleOptionAnchor" id="parameter-config/network_devices/managementState"></div>
+
+      .. _ansible_collections.cisco.catalystcenter.network_devices_info_workflow_manager_module__parameter-config/network_devices/managementstate:
+
+      .. rst-class:: ansible-option-title
+
+      **managementState**
+
+      .. raw:: html
+
+        <a class="ansibleOptionLink" href="#parameter-config/network_devices/managementState" title="Permalink to this option"></a>
+
+      .. rst-class:: ansible-option-type-line
+
+      :ansible-option-type:`string`
+
+      .. raw:: html
+
+        </div>
+
+    - .. raw:: html
+
+        <div class="ansible-option-indent-desc"></div><div class="ansible-option-indent-desc"></div><div class="ansible-option-cell">
+
+      Optional expected management state, such as \ :literal:`Managed`\ .
+
+      Enables readiness polling for every selected device. Comparison ignores case and surrounding whitespace.
+
 
       .. raw:: html
 
@@ -1670,6 +1746,12 @@ Parameters
 
         <div class="ansible-option-indent-desc"></div><div class="ansible-option-indent-desc"></div><div class="ansible-option-cell">
 
+      When \ :literal:`collectionStatus`\  or \ :literal:`managementState`\  is supplied, the readiness timeout in seconds, defaulting to 1200.
+
+      Readiness checks poll every 10 seconds and fail with device IPs and mismatched fields on timeout.
+
+      Without readiness fields, the existing lookup timeout defaults to 120 seconds.
+
       Maximum time in seconds to wait for device information retrieval operations to complete.
 
       Applied to each individual device lookup operation during the filtering process.
@@ -1682,10 +1764,6 @@ Parameters
 
       Total operation time is bounded by the timeout value regardless of retry configuration.
 
-
-      .. rst-class:: ansible-option-line
-
-      :ansible-option-default-bold:`Default:` :ansible-option-default:`120`
 
       .. raw:: html
 

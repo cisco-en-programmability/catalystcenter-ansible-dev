@@ -1136,6 +1136,8 @@
 <li class="toctree-l4"><a class="reference internal" href="swim_trigger_activation_module.html">cisco.catalystcenter.swim_trigger_activation module -- Resource module for Swim Trigger Activation</a></li>
 <li class="toctree-l4"><a class="reference internal" href="swim_trigger_distribution_module.html">cisco.catalystcenter.swim_trigger_distribution module -- Resource module for Swim Trigger Distribution</a></li>
 <li class="toctree-l4"><a class="reference internal" href="swim_workflow_manager_module.html">cisco.catalystcenter.swim_workflow_manager module -- Module to manage SWIM (Software Image Management) operations in Cisco Catalyst Center</a></li>
+<li class="toctree-l4"><a class="reference internal" href="switch_refresh_non_fabric_playbook_config_generator_module.html">cisco.catalystcenter.switch_refresh_non_fabric_playbook_config_generator module -- Generate a ready-to-run deploy config for a non-fabric switch refresh.</a></li>
+<li class="toctree-l4"><a class="reference internal" href="switch_refresh_non_fabric_workflow_manager_module.html">cisco.catalystcenter.switch_refresh_non_fabric_workflow_manager module -- Deploy a non-fabric switch refresh onto the replacement switch.</a></li>
 <li class="toctree-l4"><a class="reference internal" href="switches_configs_deployed_layer2_count_info_module.html">cisco.catalystcenter.switches_configs_deployed_layer2_count_info module -- Information module for Switches Configs Deployed Layer2 Count</a></li>
 <li class="toctree-l4"><a class="reference internal" href="switches_configs_deployed_layer2_info_module.html">cisco.catalystcenter.switches_configs_deployed_layer2_info module -- Information module for Switches Configs Deployed Layer2</a></li>
 <li class="toctree-l4"><a class="reference internal" href="switches_configs_deployed_layer3_count_info_module.html">cisco.catalystcenter.switches_configs_deployed_layer3_count_info module -- Information module for Switches Configs Deployed Layer3 Count</a></li>
@@ -1653,7 +1655,7 @@
 <h1>cisco.catalystcenter.sda_fabric_devices_workflow_manager module -- Manage SDA fabric devices in Cisco Catalyst Center.<a class="headerlink" href="#cisco-catalystcenter-sda-fabric-devices-workflow-manager-module-manage-sda-fabric-devices-in-cisco-catalyst-center" title="Permalink to this heading"></a></h1>
 <div class="admonition note">
 <p class="admonition-title">Note</p>
-<p>This module is part of the <a class="reference external" href="https://galaxy.ansible.com/cisco/catalystcenter">cisco.catalystcenter collection</a> (version 2.14.0).</p>
+<p>This module is part of the <a class="reference external" href="https://galaxy.ansible.com/cisco/catalystcenter">cisco.catalystcenter collection</a> (version 2.15.0).</p>
 <p>To install it, use: <code class="code docutils literal notranslate"><span class="pre">ansible-galaxy</span> <span class="pre">collection</span> <span class="pre">install</span> <span class="pre">cisco.catalystcenter</span></code>.
 You need further requirements to be able to use this module,
 see <a class="reference internal" href="#ansible-collections-cisco-catalystcenter-sda-fabric-devices-workflow-manager-module-requirements"><span class="std std-ref">Requirements</span></a> for details.</p>
@@ -1662,16 +1664,16 @@ see <a class="reference internal" href="#ansible-collections-cisco-catalystcente
 <p class="ansible-version-added">New in cisco.catalystcenter 1.0.0</p>
 <nav class="contents local" id="contents">
 <ul class="simple">
-<li><p><a class="reference internal" href="#synopsis" id="id115">Synopsis</a></p></li>
-<li><p><a class="reference internal" href="#requirements" id="id116">Requirements</a></p></li>
-<li><p><a class="reference internal" href="#parameters" id="id117">Parameters</a></p></li>
-<li><p><a class="reference internal" href="#notes" id="id118">Notes</a></p></li>
-<li><p><a class="reference internal" href="#examples" id="id119">Examples</a></p></li>
-<li><p><a class="reference internal" href="#return-values" id="id120">Return Values</a></p></li>
+<li><p><a class="reference internal" href="#synopsis" id="id119">Synopsis</a></p></li>
+<li><p><a class="reference internal" href="#requirements" id="id120">Requirements</a></p></li>
+<li><p><a class="reference internal" href="#parameters" id="id121">Parameters</a></p></li>
+<li><p><a class="reference internal" href="#notes" id="id122">Notes</a></p></li>
+<li><p><a class="reference internal" href="#examples" id="id123">Examples</a></p></li>
+<li><p><a class="reference internal" href="#return-values" id="id124">Return Values</a></p></li>
 </ul>
 </nav>
 <section id="synopsis">
-<h2><a class="toc-backref" href="#id115" role="doc-backlink">Synopsis</a><a class="headerlink" href="#synopsis" title="Permalink to this heading"></a></h2>
+<h2><a class="toc-backref" href="#id119" role="doc-backlink">Synopsis</a><a class="headerlink" href="#synopsis" title="Permalink to this heading"></a></h2>
 <ul class="simple">
 <li><p>Perform operations on SDA fabric devices, including adding, updating, and deleting fabric devices.</p></li>
 <li><p>Manage L2 handoffs for fabric devices, including adding and deleting configurations.</p></li>
@@ -1681,7 +1683,7 @@ see <a class="reference internal" href="#ansible-collections-cisco-catalystcente
 </ul>
 </section>
 <section id="requirements">
-<span id="ansible-collections-cisco-catalystcenter-sda-fabric-devices-workflow-manager-module-requirements"></span><h2><a class="toc-backref" href="#id116" role="doc-backlink">Requirements</a><a class="headerlink" href="#requirements" title="Permalink to this heading"></a></h2>
+<span id="ansible-collections-cisco-catalystcenter-sda-fabric-devices-workflow-manager-module-requirements"></span><h2><a class="toc-backref" href="#id120" role="doc-backlink">Requirements</a><a class="headerlink" href="#requirements" title="Permalink to this heading"></a></h2>
 <p>The below requirements are needed on the host that executes this module.</p>
 <ul class="simple">
 <li><p>catalystcentersdk &gt;= 3.2.3.0.0</p></li>
@@ -1689,7 +1691,7 @@ see <a class="reference internal" href="#ansible-collections-cisco-catalystcente
 </ul>
 </section>
 <section id="parameters">
-<h2><a class="toc-backref" href="#id117" role="doc-backlink">Parameters</a><a class="headerlink" href="#parameters" title="Permalink to this heading"></a></h2>
+<h2><a class="toc-backref" href="#id121" role="doc-backlink">Parameters</a><a class="headerlink" href="#parameters" title="Permalink to this heading"></a></h2>
 <table class="ansible-option-table docutils align-default" style="width: 100%">
 <thead>
 <tr class="row-odd"><th class="head"><p>Parameter</p></th>
@@ -1889,6 +1891,21 @@ see <a class="reference internal" href="#ansible-collections-cisco-catalystcente
 </div></td>
 </tr>
 <tr class="row-odd"><td><div class="ansible-option-indent"></div><div class="ansible-option-indent"></div><div class="ansible-option-indent"></div><div class="ansible-option-indent"></div><div class="ansible-option-cell">
+<div class="ansibleOptionAnchor" id="parameter-config/fabric_devices/device_config/borders_settings/border_types"></div><p class="ansible-option-title" id="ansible-collections-cisco-catalystcenter-sda-fabric-devices-workflow-manager-module-parameter-config-fabric-devices-device-config-borders-settings-border-types"><strong>border_types</strong></p>
+<a class="ansibleOptionLink" href="#parameter-config/fabric_devices/device_config/borders_settings/border_types" title="Permalink to this option"></a><p class="ansible-option-type-line"><span class="ansible-option-type">list</span> / <span class="ansible-option-elements">elements=string</span></p>
+<p><span class="ansible-option-versionadded">added in cisco.catalystcenter 2.13.0</span></p>
+</div></td>
+<td><div class="ansible-option-indent-desc"></div><div class="ansible-option-indent-desc"></div><div class="ansible-option-indent-desc"></div><div class="ansible-option-indent-desc"></div><div class="ansible-option-cell"><p>Explicit border capabilities, independent of handoff creation.</p>
+<p>Enables capability-only preparation before creating handoffs.</p>
+<p>When omitted, existing capabilities and required handoff capabilities are retained.</p>
+<p class="ansible-option-line"><span class="ansible-option-choices">Choices:</span></p>
+<ul class="simple">
+<li><p><a href="#id31"><span class="problematic" id="id32">:ansible-option-choices-entry:`&quot;LAYER\_2&quot;`</span></a></p></li>
+<li><p><a href="#id33"><span class="problematic" id="id34">:ansible-option-choices-entry:`&quot;LAYER\_3&quot;`</span></a></p></li>
+</ul>
+</div></td>
+</tr>
+<tr class="row-even"><td><div class="ansible-option-indent"></div><div class="ansible-option-indent"></div><div class="ansible-option-indent"></div><div class="ansible-option-indent"></div><div class="ansible-option-cell">
 <div class="ansibleOptionAnchor" id="parameter-config/fabric_devices/device_config/borders_settings/layer2_handoff"></div><p class="ansible-option-title" id="ansible-collections-cisco-catalystcenter-sda-fabric-devices-workflow-manager-module-parameter-config-fabric-devices-device-config-borders-settings-layer2-handoff"><strong>layer2_handoff</strong></p>
 <a class="ansibleOptionLink" href="#parameter-config/fabric_devices/device_config/borders_settings/layer2_handoff" title="Permalink to this option"></a><p class="ansible-option-type-line"><span class="ansible-option-type">list</span> / <span class="ansible-option-elements">elements=dictionary</span></p>
 </div></td>
@@ -1898,7 +1915,7 @@ see <a class="reference internal" href="#ansible-collections-cisco-catalystcente
 <p>If 'layer2_handoff' is set, the border type will be considered as Layer2.</p>
 </div></td>
 </tr>
-<tr class="row-even"><td><div class="ansible-option-indent"></div><div class="ansible-option-indent"></div><div class="ansible-option-indent"></div><div class="ansible-option-indent"></div><div class="ansible-option-indent"></div><div class="ansible-option-cell">
+<tr class="row-odd"><td><div class="ansible-option-indent"></div><div class="ansible-option-indent"></div><div class="ansible-option-indent"></div><div class="ansible-option-indent"></div><div class="ansible-option-indent"></div><div class="ansible-option-cell">
 <div class="ansibleOptionAnchor" id="parameter-config/fabric_devices/device_config/borders_settings/layer2_handoff/external_vlan_id"></div><p class="ansible-option-title" id="ansible-collections-cisco-catalystcenter-sda-fabric-devices-workflow-manager-module-parameter-config-fabric-devices-device-config-borders-settings-layer2-handoff-external-vlan-id"><strong>external_vlan_id</strong></p>
 <a class="ansibleOptionLink" href="#parameter-config/fabric_devices/device_config/borders_settings/layer2_handoff/external_vlan_id" title="Permalink to this option"></a><p class="ansible-option-type-line"><span class="ansible-option-type">integer</span></p>
 </div></td>
@@ -1908,7 +1925,7 @@ see <a class="reference internal" href="#ansible-collections-cisco-catalystcente
 <p>The 'external_vlan_id' can range from 1 to 4094, excluding 1, 1002-1005, 2046, and 4094.</p>
 </div></td>
 </tr>
-<tr class="row-odd"><td><div class="ansible-option-indent"></div><div class="ansible-option-indent"></div><div class="ansible-option-indent"></div><div class="ansible-option-indent"></div><div class="ansible-option-indent"></div><div class="ansible-option-cell">
+<tr class="row-even"><td><div class="ansible-option-indent"></div><div class="ansible-option-indent"></div><div class="ansible-option-indent"></div><div class="ansible-option-indent"></div><div class="ansible-option-indent"></div><div class="ansible-option-cell">
 <div class="ansibleOptionAnchor" id="parameter-config/fabric_devices/device_config/borders_settings/layer2_handoff/interface_name"></div><p class="ansible-option-title" id="ansible-collections-cisco-catalystcenter-sda-fabric-devices-workflow-manager-module-parameter-config-fabric-devices-device-config-borders-settings-layer2-handoff-interface-name"><strong>interface_name</strong></p>
 <a class="ansibleOptionLink" href="#parameter-config/fabric_devices/device_config/borders_settings/layer2_handoff/interface_name" title="Permalink to this option"></a><p class="ansible-option-type-line"><span class="ansible-option-type">string</span></p>
 </div></td>
@@ -1917,7 +1934,7 @@ see <a class="reference internal" href="#ansible-collections-cisco-catalystcente
 <p>The 'interface_name' cannot be updated.</p>
 </div></td>
 </tr>
-<tr class="row-even"><td><div class="ansible-option-indent"></div><div class="ansible-option-indent"></div><div class="ansible-option-indent"></div><div class="ansible-option-indent"></div><div class="ansible-option-indent"></div><div class="ansible-option-cell">
+<tr class="row-odd"><td><div class="ansible-option-indent"></div><div class="ansible-option-indent"></div><div class="ansible-option-indent"></div><div class="ansible-option-indent"></div><div class="ansible-option-indent"></div><div class="ansible-option-cell">
 <div class="ansibleOptionAnchor" id="parameter-config/fabric_devices/device_config/borders_settings/layer2_handoff/internal_vlan_id"></div><p class="ansible-option-title" id="ansible-collections-cisco-catalystcenter-sda-fabric-devices-workflow-manager-module-parameter-config-fabric-devices-device-config-borders-settings-layer2-handoff-internal-vlan-id"><strong>internal_vlan_id</strong></p>
 <a class="ansibleOptionLink" href="#parameter-config/fabric_devices/device_config/borders_settings/layer2_handoff/internal_vlan_id" title="Permalink to this option"></a><p class="ansible-option-type-line"><span class="ansible-option-type">integer</span></p>
 </div></td>
@@ -1927,7 +1944,7 @@ see <a class="reference internal" href="#ansible-collections-cisco-catalystcente
 <p>The 'internal_vlan_id' can range from 1 to 4094, excluding 1, 1002-1005, 2046, and 4094.</p>
 </div></td>
 </tr>
-<tr class="row-odd"><td><div class="ansible-option-indent"></div><div class="ansible-option-indent"></div><div class="ansible-option-indent"></div><div class="ansible-option-indent"></div><div class="ansible-option-cell">
+<tr class="row-even"><td><div class="ansible-option-indent"></div><div class="ansible-option-indent"></div><div class="ansible-option-indent"></div><div class="ansible-option-indent"></div><div class="ansible-option-cell">
 <div class="ansibleOptionAnchor" id="parameter-config/fabric_devices/device_config/borders_settings/layer3_handoff_ip_transit"></div><p class="ansible-option-title" id="ansible-collections-cisco-catalystcenter-sda-fabric-devices-workflow-manager-module-parameter-config-fabric-devices-device-config-borders-settings-layer3-handoff-ip-transit"><strong>layer3_handoff_ip_transit</strong></p>
 <a class="ansibleOptionLink" href="#parameter-config/fabric_devices/device_config/borders_settings/layer3_handoff_ip_transit" title="Permalink to this option"></a><p class="ansible-option-type-line"><span class="ansible-option-type">list</span> / <span class="ansible-option-elements">elements=dictionary</span></p>
 </div></td>
@@ -1936,7 +1953,7 @@ see <a class="reference internal" href="#ansible-collections-cisco-catalystcente
 <p>If 'layer3_handoff_ip_transit' is set, border type will be considered as Layer3.</p>
 </div></td>
 </tr>
-<tr class="row-even"><td><div class="ansible-option-indent"></div><div class="ansible-option-indent"></div><div class="ansible-option-indent"></div><div class="ansible-option-indent"></div><div class="ansible-option-indent"></div><div class="ansible-option-cell">
+<tr class="row-odd"><td><div class="ansible-option-indent"></div><div class="ansible-option-indent"></div><div class="ansible-option-indent"></div><div class="ansible-option-indent"></div><div class="ansible-option-indent"></div><div class="ansible-option-cell">
 <div class="ansibleOptionAnchor" id="parameter-config/fabric_devices/device_config/borders_settings/layer3_handoff_ip_transit/external_connectivity_ip_pool_name"></div><p class="ansible-option-title" id="ansible-collections-cisco-catalystcenter-sda-fabric-devices-workflow-manager-module-parameter-config-fabric-devices-device-config-borders-settings-layer3-handoff-ip-transit-external-connectivity-ip-pool-name"><strong>external_connectivity_ip_pool_name</strong></p>
 <a class="ansibleOptionLink" href="#parameter-config/fabric_devices/device_config/borders_settings/layer3_handoff_ip_transit/external_connectivity_ip_pool_name" title="Permalink to this option"></a><p class="ansible-option-type-line"><span class="ansible-option-type">string</span></p>
 </div></td>
@@ -1949,7 +1966,7 @@ see <a class="reference internal" href="#ansible-collections-cisco-catalystcente
 <p>Updating IP addresses is not permitted.</p>
 </div></td>
 </tr>
-<tr class="row-odd"><td><div class="ansible-option-indent"></div><div class="ansible-option-indent"></div><div class="ansible-option-indent"></div><div class="ansible-option-indent"></div><div class="ansible-option-indent"></div><div class="ansible-option-cell">
+<tr class="row-even"><td><div class="ansible-option-indent"></div><div class="ansible-option-indent"></div><div class="ansible-option-indent"></div><div class="ansible-option-indent"></div><div class="ansible-option-indent"></div><div class="ansible-option-cell">
 <div class="ansibleOptionAnchor" id="parameter-config/fabric_devices/device_config/borders_settings/layer3_handoff_ip_transit/interface_name"></div><p class="ansible-option-title" id="ansible-collections-cisco-catalystcenter-sda-fabric-devices-workflow-manager-module-parameter-config-fabric-devices-device-config-borders-settings-layer3-handoff-ip-transit-interface-name"><strong>interface_name</strong></p>
 <a class="ansibleOptionLink" href="#parameter-config/fabric_devices/device_config/borders_settings/layer3_handoff_ip_transit/interface_name" title="Permalink to this option"></a><p class="ansible-option-type-line"><span class="ansible-option-type">string</span></p>
 </div></td>
@@ -1958,7 +1975,7 @@ see <a class="reference internal" href="#ansible-collections-cisco-catalystcente
 <p>This parameter cannot be updated after being set.</p>
 </div></td>
 </tr>
-<tr class="row-even"><td><div class="ansible-option-indent"></div><div class="ansible-option-indent"></div><div class="ansible-option-indent"></div><div class="ansible-option-indent"></div><div class="ansible-option-indent"></div><div class="ansible-option-cell">
+<tr class="row-odd"><td><div class="ansible-option-indent"></div><div class="ansible-option-indent"></div><div class="ansible-option-indent"></div><div class="ansible-option-indent"></div><div class="ansible-option-indent"></div><div class="ansible-option-cell">
 <div class="ansibleOptionAnchor" id="parameter-config/fabric_devices/device_config/borders_settings/layer3_handoff_ip_transit/local_ip_address"></div><p class="ansible-option-title" id="ansible-collections-cisco-catalystcenter-sda-fabric-devices-workflow-manager-module-parameter-config-fabric-devices-device-config-borders-settings-layer3-handoff-ip-transit-local-ip-address"><strong>local_ip_address</strong></p>
 <a class="ansibleOptionLink" href="#parameter-config/fabric_devices/device_config/borders_settings/layer3_handoff_ip_transit/local_ip_address" title="Permalink to this option"></a><p class="ansible-option-type-line"><span class="ansible-option-type">string</span></p>
 </div></td>
@@ -1969,7 +1986,7 @@ see <a class="reference internal" href="#ansible-collections-cisco-catalystcente
 <p>If local and remote addresses are provided with 'external_connectivity_ip_pool_name', `external_connectivity_ip_pool_name` takes precedence.</p>
 </div></td>
 </tr>
-<tr class="row-odd"><td><div class="ansible-option-indent"></div><div class="ansible-option-indent"></div><div class="ansible-option-indent"></div><div class="ansible-option-indent"></div><div class="ansible-option-indent"></div><div class="ansible-option-cell">
+<tr class="row-even"><td><div class="ansible-option-indent"></div><div class="ansible-option-indent"></div><div class="ansible-option-indent"></div><div class="ansible-option-indent"></div><div class="ansible-option-indent"></div><div class="ansible-option-cell">
 <div class="ansibleOptionAnchor" id="parameter-config/fabric_devices/device_config/borders_settings/layer3_handoff_ip_transit/local_ipv6_address"></div><p class="ansible-option-title" id="ansible-collections-cisco-catalystcenter-sda-fabric-devices-workflow-manager-module-parameter-config-fabric-devices-device-config-borders-settings-layer3-handoff-ip-transit-local-ipv6-address"><strong>local_ipv6_address</strong></p>
 <a class="ansibleOptionLink" href="#parameter-config/fabric_devices/device_config/borders_settings/layer3_handoff_ip_transit/local_ipv6_address" title="Permalink to this option"></a><p class="ansible-option-type-line"><span class="ansible-option-type">string</span></p>
 </div></td>
@@ -1980,7 +1997,7 @@ see <a class="reference internal" href="#ansible-collections-cisco-catalystcente
 <p>If local and remote addresses are provided with 'external_connectivity_ip_pool_name', `external_connectivity_ip_pool_name` takes precedence.</p>
 </div></td>
 </tr>
-<tr class="row-even"><td><div class="ansible-option-indent"></div><div class="ansible-option-indent"></div><div class="ansible-option-indent"></div><div class="ansible-option-indent"></div><div class="ansible-option-indent"></div><div class="ansible-option-cell">
+<tr class="row-odd"><td><div class="ansible-option-indent"></div><div class="ansible-option-indent"></div><div class="ansible-option-indent"></div><div class="ansible-option-indent"></div><div class="ansible-option-indent"></div><div class="ansible-option-cell">
 <div class="ansibleOptionAnchor" id="parameter-config/fabric_devices/device_config/borders_settings/layer3_handoff_ip_transit/remote_ip_address"></div><p class="ansible-option-title" id="ansible-collections-cisco-catalystcenter-sda-fabric-devices-workflow-manager-module-parameter-config-fabric-devices-device-config-borders-settings-layer3-handoff-ip-transit-remote-ip-address"><strong>remote_ip_address</strong></p>
 <a class="ansibleOptionLink" href="#parameter-config/fabric_devices/device_config/borders_settings/layer3_handoff_ip_transit/remote_ip_address" title="Permalink to this option"></a><p class="ansible-option-type-line"><span class="ansible-option-type">string</span></p>
 </div></td>
@@ -1991,7 +2008,7 @@ see <a class="reference internal" href="#ansible-collections-cisco-catalystcente
 <p>If local and remote addresses are provided with 'external_connectivity_ip_pool_name', `external_connectivity_ip_pool_name` takes precedence.</p>
 </div></td>
 </tr>
-<tr class="row-odd"><td><div class="ansible-option-indent"></div><div class="ansible-option-indent"></div><div class="ansible-option-indent"></div><div class="ansible-option-indent"></div><div class="ansible-option-indent"></div><div class="ansible-option-cell">
+<tr class="row-even"><td><div class="ansible-option-indent"></div><div class="ansible-option-indent"></div><div class="ansible-option-indent"></div><div class="ansible-option-indent"></div><div class="ansible-option-indent"></div><div class="ansible-option-cell">
 <div class="ansibleOptionAnchor" id="parameter-config/fabric_devices/device_config/borders_settings/layer3_handoff_ip_transit/remote_ipv6_address"></div><p class="ansible-option-title" id="ansible-collections-cisco-catalystcenter-sda-fabric-devices-workflow-manager-module-parameter-config-fabric-devices-device-config-borders-settings-layer3-handoff-ip-transit-remote-ipv6-address"><strong>remote_ipv6_address</strong></p>
 <a class="ansibleOptionLink" href="#parameter-config/fabric_devices/device_config/borders_settings/layer3_handoff_ip_transit/remote_ipv6_address" title="Permalink to this option"></a><p class="ansible-option-type-line"><span class="ansible-option-type">string</span></p>
 </div></td>
@@ -2002,7 +2019,7 @@ see <a class="reference internal" href="#ansible-collections-cisco-catalystcente
 <p>If local and remote addresses are provided with 'external_connectivity_ip_pool_name', `external_connectivity_ip_pool_name` takes precedence.</p>
 </div></td>
 </tr>
-<tr class="row-even"><td><div class="ansible-option-indent"></div><div class="ansible-option-indent"></div><div class="ansible-option-indent"></div><div class="ansible-option-indent"></div><div class="ansible-option-indent"></div><div class="ansible-option-cell">
+<tr class="row-odd"><td><div class="ansible-option-indent"></div><div class="ansible-option-indent"></div><div class="ansible-option-indent"></div><div class="ansible-option-indent"></div><div class="ansible-option-indent"></div><div class="ansible-option-cell">
 <div class="ansibleOptionAnchor" id="parameter-config/fabric_devices/device_config/borders_settings/layer3_handoff_ip_transit/tcp_mss_adjustment"></div><p class="ansible-option-title" id="ansible-collections-cisco-catalystcenter-sda-fabric-devices-workflow-manager-module-parameter-config-fabric-devices-device-config-borders-settings-layer3-handoff-ip-transit-tcp-mss-adjustment"><strong>tcp_mss_adjustment</strong></p>
 <a class="ansibleOptionLink" href="#parameter-config/fabric_devices/device_config/borders_settings/layer3_handoff_ip_transit/tcp_mss_adjustment" title="Permalink to this option"></a><p class="ansible-option-type-line"><span class="ansible-option-type">integer</span></p>
 </div></td>
@@ -2011,7 +2028,7 @@ see <a class="reference internal" href="#ansible-collections-cisco-catalystcente
 <p>This parameter can be updated after being initially set.</p>
 </div></td>
 </tr>
-<tr class="row-odd"><td><div class="ansible-option-indent"></div><div class="ansible-option-indent"></div><div class="ansible-option-indent"></div><div class="ansible-option-indent"></div><div class="ansible-option-indent"></div><div class="ansible-option-cell">
+<tr class="row-even"><td><div class="ansible-option-indent"></div><div class="ansible-option-indent"></div><div class="ansible-option-indent"></div><div class="ansible-option-indent"></div><div class="ansible-option-indent"></div><div class="ansible-option-cell">
 <div class="ansibleOptionAnchor" id="parameter-config/fabric_devices/device_config/borders_settings/layer3_handoff_ip_transit/transit_network_name"></div><p class="ansible-option-title" id="ansible-collections-cisco-catalystcenter-sda-fabric-devices-workflow-manager-module-parameter-config-fabric-devices-device-config-borders-settings-layer3-handoff-ip-transit-transit-network-name"><strong>transit_network_name</strong></p>
 <a class="ansibleOptionLink" href="#parameter-config/fabric_devices/device_config/borders_settings/layer3_handoff_ip_transit/transit_network_name" title="Permalink to this option"></a><p class="ansible-option-type-line"><span class="ansible-option-type">string</span> / <span class="ansible-option-required">required</span></p>
 </div></td>
@@ -2020,7 +2037,7 @@ see <a class="reference internal" href="#ansible-collections-cisco-catalystcente
 <p>It is not possible to update `transit_network_name` after initial configuration.</p>
 </div></td>
 </tr>
-<tr class="row-even"><td><div class="ansible-option-indent"></div><div class="ansible-option-indent"></div><div class="ansible-option-indent"></div><div class="ansible-option-indent"></div><div class="ansible-option-indent"></div><div class="ansible-option-cell">
+<tr class="row-odd"><td><div class="ansible-option-indent"></div><div class="ansible-option-indent"></div><div class="ansible-option-indent"></div><div class="ansible-option-indent"></div><div class="ansible-option-indent"></div><div class="ansible-option-cell">
 <div class="ansibleOptionAnchor" id="parameter-config/fabric_devices/device_config/borders_settings/layer3_handoff_ip_transit/virtual_network_name"></div><p class="ansible-option-title" id="ansible-collections-cisco-catalystcenter-sda-fabric-devices-workflow-manager-module-parameter-config-fabric-devices-device-config-borders-settings-layer3-handoff-ip-transit-virtual-network-name"><strong>virtual_network_name</strong></p>
 <a class="ansibleOptionLink" href="#parameter-config/fabric_devices/device_config/borders_settings/layer3_handoff_ip_transit/virtual_network_name" title="Permalink to this option"></a><p class="ansible-option-type-line"><span class="ansible-option-type">string</span></p>
 </div></td>
@@ -2028,7 +2045,7 @@ see <a class="reference internal" href="#ansible-collections-cisco-catalystcente
 <p>Either `virtual_network_name` or `vlan_id` is required for all operations in L3 Handoff with IP transit.</p>
 </div></td>
 </tr>
-<tr class="row-odd"><td><div class="ansible-option-indent"></div><div class="ansible-option-indent"></div><div class="ansible-option-indent"></div><div class="ansible-option-indent"></div><div class="ansible-option-indent"></div><div class="ansible-option-cell">
+<tr class="row-even"><td><div class="ansible-option-indent"></div><div class="ansible-option-indent"></div><div class="ansible-option-indent"></div><div class="ansible-option-indent"></div><div class="ansible-option-indent"></div><div class="ansible-option-cell">
 <div class="ansibleOptionAnchor" id="parameter-config/fabric_devices/device_config/borders_settings/layer3_handoff_ip_transit/vlan_id"></div><p class="ansible-option-title" id="ansible-collections-cisco-catalystcenter-sda-fabric-devices-workflow-manager-module-parameter-config-fabric-devices-device-config-borders-settings-layer3-handoff-ip-transit-vlan-id"><strong>vlan_id</strong></p>
 <a class="ansibleOptionLink" href="#parameter-config/fabric_devices/device_config/borders_settings/layer3_handoff_ip_transit/vlan_id" title="Permalink to this option"></a><p class="ansible-option-type-line"><span class="ansible-option-type">integer</span></p>
 </div></td>
@@ -2039,7 +2056,7 @@ see <a class="reference internal" href="#ansible-collections-cisco-catalystcente
 <p>This parameter cannot be updated once set.</p>
 </div></td>
 </tr>
-<tr class="row-even"><td><div class="ansible-option-indent"></div><div class="ansible-option-indent"></div><div class="ansible-option-indent"></div><div class="ansible-option-indent"></div><div class="ansible-option-cell">
+<tr class="row-odd"><td><div class="ansible-option-indent"></div><div class="ansible-option-indent"></div><div class="ansible-option-indent"></div><div class="ansible-option-indent"></div><div class="ansible-option-cell">
 <div class="ansibleOptionAnchor" id="parameter-config/fabric_devices/device_config/borders_settings/layer3_handoff_sda_transit"></div><p class="ansible-option-title" id="ansible-collections-cisco-catalystcenter-sda-fabric-devices-workflow-manager-module-parameter-config-fabric-devices-device-config-borders-settings-layer3-handoff-sda-transit"><strong>layer3_handoff_sda_transit</strong></p>
 <a class="ansibleOptionLink" href="#parameter-config/fabric_devices/device_config/borders_settings/layer3_handoff_sda_transit" title="Permalink to this option"></a><p class="ansible-option-type-line"><span class="ansible-option-type">dictionary</span></p>
 </div></td>
@@ -2048,7 +2065,7 @@ see <a class="reference internal" href="#ansible-collections-cisco-catalystcente
 <p>If 'layer3_handoff_sda_transit' is set, border type will be considered as Layer3.</p>
 </div></td>
 </tr>
-<tr class="row-odd"><td><div class="ansible-option-indent"></div><div class="ansible-option-indent"></div><div class="ansible-option-indent"></div><div class="ansible-option-indent"></div><div class="ansible-option-indent"></div><div class="ansible-option-cell">
+<tr class="row-even"><td><div class="ansible-option-indent"></div><div class="ansible-option-indent"></div><div class="ansible-option-indent"></div><div class="ansible-option-indent"></div><div class="ansible-option-indent"></div><div class="ansible-option-cell">
 <div class="ansibleOptionAnchor" id="parameter-config/fabric_devices/device_config/borders_settings/layer3_handoff_sda_transit/affinity_id_decider"></div><p class="ansible-option-title" id="ansible-collections-cisco-catalystcenter-sda-fabric-devices-workflow-manager-module-parameter-config-fabric-devices-device-config-borders-settings-layer3-handoff-sda-transit-affinity-id-decider"><strong>affinity_id_decider</strong></p>
 <a class="ansibleOptionLink" href="#parameter-config/fabric_devices/device_config/borders_settings/layer3_handoff_sda_transit/affinity_id_decider" title="Permalink to this option"></a><p class="ansible-option-type-line"><span class="ansible-option-type">integer</span></p>
 </div></td>
@@ -2058,7 +2075,7 @@ see <a class="reference internal" href="#ansible-collections-cisco-catalystcente
 <p>The 'affinity_id_decider' can be updated.</p>
 </div></td>
 </tr>
-<tr class="row-even"><td><div class="ansible-option-indent"></div><div class="ansible-option-indent"></div><div class="ansible-option-indent"></div><div class="ansible-option-indent"></div><div class="ansible-option-indent"></div><div class="ansible-option-cell">
+<tr class="row-odd"><td><div class="ansible-option-indent"></div><div class="ansible-option-indent"></div><div class="ansible-option-indent"></div><div class="ansible-option-indent"></div><div class="ansible-option-indent"></div><div class="ansible-option-cell">
 <div class="ansibleOptionAnchor" id="parameter-config/fabric_devices/device_config/borders_settings/layer3_handoff_sda_transit/affinity_id_prime"></div><p class="ansible-option-title" id="ansible-collections-cisco-catalystcenter-sda-fabric-devices-workflow-manager-module-parameter-config-fabric-devices-device-config-borders-settings-layer3-handoff-sda-transit-affinity-id-prime"><strong>affinity_id_prime</strong></p>
 <a class="ansibleOptionLink" href="#parameter-config/fabric_devices/device_config/borders_settings/layer3_handoff_sda_transit/affinity_id_prime" title="Permalink to this option"></a><p class="ansible-option-type-line"><span class="ansible-option-type">integer</span></p>
 </div></td>
@@ -2069,25 +2086,11 @@ see <a class="reference internal" href="#ansible-collections-cisco-catalystcente
 <p>The 'affinity_id_prime' can be updated.</p>
 </div></td>
 </tr>
-<tr class="row-odd"><td><div class="ansible-option-indent"></div><div class="ansible-option-indent"></div><div class="ansible-option-indent"></div><div class="ansible-option-indent"></div><div class="ansible-option-indent"></div><div class="ansible-option-cell">
+<tr class="row-even"><td><div class="ansible-option-indent"></div><div class="ansible-option-indent"></div><div class="ansible-option-indent"></div><div class="ansible-option-indent"></div><div class="ansible-option-indent"></div><div class="ansible-option-cell">
 <div class="ansibleOptionAnchor" id="parameter-config/fabric_devices/device_config/borders_settings/layer3_handoff_sda_transit/connected_to_internet"></div><p class="ansible-option-title" id="ansible-collections-cisco-catalystcenter-sda-fabric-devices-workflow-manager-module-parameter-config-fabric-devices-device-config-borders-settings-layer3-handoff-sda-transit-connected-to-internet"><strong>connected_to_internet</strong></p>
 <a class="ansibleOptionLink" href="#parameter-config/fabric_devices/device_config/borders_settings/layer3_handoff_sda_transit/connected_to_internet" title="Permalink to this option"></a><p class="ansible-option-type-line"><span class="ansible-option-type">boolean</span></p>
 </div></td>
 <td><div class="ansible-option-indent-desc"></div><div class="ansible-option-indent-desc"></div><div class="ansible-option-indent-desc"></div><div class="ansible-option-indent-desc"></div><div class="ansible-option-indent-desc"></div><div class="ansible-option-cell"><p>Set this true to allow associated site to provide internet access to other sites through SDA.</p>
-<p>Default value is false.</p>
-<p>This parameter can be updated.</p>
-<p class="ansible-option-line"><span class="ansible-option-choices">Choices:</span></p>
-<ul class="simple">
-<li><p><a href="#id31"><span class="problematic" id="id32">:ansible-option-choices-entry-default:`false`</span></a> <span class="ansible-option-choices-default-mark">← (default)</span></p></li>
-<li><p><a href="#id33"><span class="problematic" id="id34">:ansible-option-choices-entry:`true`</span></a></p></li>
-</ul>
-</div></td>
-</tr>
-<tr class="row-even"><td><div class="ansible-option-indent"></div><div class="ansible-option-indent"></div><div class="ansible-option-indent"></div><div class="ansible-option-indent"></div><div class="ansible-option-indent"></div><div class="ansible-option-cell">
-<div class="ansibleOptionAnchor" id="parameter-config/fabric_devices/device_config/borders_settings/layer3_handoff_sda_transit/is_multicast_over_transit_enabled"></div><p class="ansible-option-title" id="ansible-collections-cisco-catalystcenter-sda-fabric-devices-workflow-manager-module-parameter-config-fabric-devices-device-config-borders-settings-layer3-handoff-sda-transit-is-multicast-over-transit-enabled"><strong>is_multicast_over_transit_enabled</strong></p>
-<a class="ansibleOptionLink" href="#parameter-config/fabric_devices/device_config/borders_settings/layer3_handoff_sda_transit/is_multicast_over_transit_enabled" title="Permalink to this option"></a><p class="ansible-option-type-line"><span class="ansible-option-type">boolean</span></p>
-</div></td>
-<td><div class="ansible-option-indent-desc"></div><div class="ansible-option-indent-desc"></div><div class="ansible-option-indent-desc"></div><div class="ansible-option-indent-desc"></div><div class="ansible-option-indent-desc"></div><div class="ansible-option-cell"><p>Set this true to configure native multicast over multiple sites that are connected to an SDA transit.</p>
 <p>Default value is false.</p>
 <p>This parameter can be updated.</p>
 <p class="ansible-option-line"><span class="ansible-option-choices">Choices:</span></p>
@@ -2098,6 +2101,20 @@ see <a class="reference internal" href="#ansible-collections-cisco-catalystcente
 </div></td>
 </tr>
 <tr class="row-odd"><td><div class="ansible-option-indent"></div><div class="ansible-option-indent"></div><div class="ansible-option-indent"></div><div class="ansible-option-indent"></div><div class="ansible-option-indent"></div><div class="ansible-option-cell">
+<div class="ansibleOptionAnchor" id="parameter-config/fabric_devices/device_config/borders_settings/layer3_handoff_sda_transit/is_multicast_over_transit_enabled"></div><p class="ansible-option-title" id="ansible-collections-cisco-catalystcenter-sda-fabric-devices-workflow-manager-module-parameter-config-fabric-devices-device-config-borders-settings-layer3-handoff-sda-transit-is-multicast-over-transit-enabled"><strong>is_multicast_over_transit_enabled</strong></p>
+<a class="ansibleOptionLink" href="#parameter-config/fabric_devices/device_config/borders_settings/layer3_handoff_sda_transit/is_multicast_over_transit_enabled" title="Permalink to this option"></a><p class="ansible-option-type-line"><span class="ansible-option-type">boolean</span></p>
+</div></td>
+<td><div class="ansible-option-indent-desc"></div><div class="ansible-option-indent-desc"></div><div class="ansible-option-indent-desc"></div><div class="ansible-option-indent-desc"></div><div class="ansible-option-indent-desc"></div><div class="ansible-option-cell"><p>Set this true to configure native multicast over multiple sites that are connected to an SDA transit.</p>
+<p>Default value is false.</p>
+<p>This parameter can be updated.</p>
+<p class="ansible-option-line"><span class="ansible-option-choices">Choices:</span></p>
+<ul class="simple">
+<li><p><a href="#id39"><span class="problematic" id="id40">:ansible-option-choices-entry-default:`false`</span></a> <span class="ansible-option-choices-default-mark">← (default)</span></p></li>
+<li><p><a href="#id41"><span class="problematic" id="id42">:ansible-option-choices-entry:`true`</span></a></p></li>
+</ul>
+</div></td>
+</tr>
+<tr class="row-even"><td><div class="ansible-option-indent"></div><div class="ansible-option-indent"></div><div class="ansible-option-indent"></div><div class="ansible-option-indent"></div><div class="ansible-option-indent"></div><div class="ansible-option-cell">
 <div class="ansibleOptionAnchor" id="parameter-config/fabric_devices/device_config/borders_settings/layer3_handoff_sda_transit/transit_network_name"></div><p class="ansible-option-title" id="ansible-collections-cisco-catalystcenter-sda-fabric-devices-workflow-manager-module-parameter-config-fabric-devices-device-config-borders-settings-layer3-handoff-sda-transit-transit-network-name"><strong>transit_network_name</strong></p>
 <a class="ansibleOptionLink" href="#parameter-config/fabric_devices/device_config/borders_settings/layer3_handoff_sda_transit/transit_network_name" title="Permalink to this option"></a><p class="ansible-option-type-line"><span class="ansible-option-type">string</span> / <span class="ansible-option-required">required</span></p>
 </div></td>
@@ -2106,14 +2123,14 @@ see <a class="reference internal" href="#ansible-collections-cisco-catalystcente
 <p>The transit_network_name cannot be updated.</p>
 </div></td>
 </tr>
-<tr class="row-even"><td><div class="ansible-option-indent"></div><div class="ansible-option-indent"></div><div class="ansible-option-indent"></div><div class="ansible-option-indent"></div><div class="ansible-option-cell">
+<tr class="row-odd"><td><div class="ansible-option-indent"></div><div class="ansible-option-indent"></div><div class="ansible-option-indent"></div><div class="ansible-option-indent"></div><div class="ansible-option-cell">
 <div class="ansibleOptionAnchor" id="parameter-config/fabric_devices/device_config/borders_settings/layer3_settings"></div><p class="ansible-option-title" id="ansible-collections-cisco-catalystcenter-sda-fabric-devices-workflow-manager-module-parameter-config-fabric-devices-device-config-borders-settings-layer3-settings"><strong>layer3_settings</strong></p>
 <a class="ansibleOptionLink" href="#parameter-config/fabric_devices/device_config/borders_settings/layer3_settings" title="Permalink to this option"></a><p class="ansible-option-type-line"><span class="ansible-option-type">list</span> / <span class="ansible-option-elements">elements=dictionary</span></p>
 </div></td>
 <td><div class="ansible-option-indent-desc"></div><div class="ansible-option-indent-desc"></div><div class="ansible-option-indent-desc"></div><div class="ansible-option-indent-desc"></div><div class="ansible-option-cell"><p>Configures a device with a Layer3 border type.</p>
 </div></td>
 </tr>
-<tr class="row-odd"><td><div class="ansible-option-indent"></div><div class="ansible-option-indent"></div><div class="ansible-option-indent"></div><div class="ansible-option-indent"></div><div class="ansible-option-indent"></div><div class="ansible-option-cell">
+<tr class="row-even"><td><div class="ansible-option-indent"></div><div class="ansible-option-indent"></div><div class="ansible-option-indent"></div><div class="ansible-option-indent"></div><div class="ansible-option-indent"></div><div class="ansible-option-cell">
 <div class="ansibleOptionAnchor" id="parameter-config/fabric_devices/device_config/borders_settings/layer3_settings/border_priority"></div><p class="ansible-option-title" id="ansible-collections-cisco-catalystcenter-sda-fabric-devices-workflow-manager-module-parameter-config-fabric-devices-device-config-borders-settings-layer3-settings-border-priority"><strong>border_priority</strong></p>
 <a class="ansibleOptionLink" href="#parameter-config/fabric_devices/device_config/borders_settings/layer3_settings/border_priority" title="Permalink to this option"></a><p class="ansible-option-type-line"><span class="ansible-option-type">integer</span></p>
 </div></td>
@@ -2121,10 +2138,10 @@ see <a class="reference internal" href="#ansible-collections-cisco-catalystcente
 <p>Higher-priority nodes are favored for routing traffic to external networks.</p>
 <p>Acceptable range is from 1 to 9. If not set, the default value is 10.</p>
 <p>This parameter can be updated.</p>
-<p class="ansible-option-line"><span class="ansible-option-default-bold">Default:</span> <a href="#id39"><span class="problematic" id="id40">:ansible-option-default:`10`</span></a></p>
+<p class="ansible-option-line"><span class="ansible-option-default-bold">Default:</span> <a href="#id43"><span class="problematic" id="id44">:ansible-option-default:`10`</span></a></p>
 </div></td>
 </tr>
-<tr class="row-even"><td><div class="ansible-option-indent"></div><div class="ansible-option-indent"></div><div class="ansible-option-indent"></div><div class="ansible-option-indent"></div><div class="ansible-option-indent"></div><div class="ansible-option-cell">
+<tr class="row-odd"><td><div class="ansible-option-indent"></div><div class="ansible-option-indent"></div><div class="ansible-option-indent"></div><div class="ansible-option-indent"></div><div class="ansible-option-indent"></div><div class="ansible-option-cell">
 <div class="ansibleOptionAnchor" id="parameter-config/fabric_devices/device_config/borders_settings/layer3_settings/import_external_routes"></div><p class="ansible-option-title" id="ansible-collections-cisco-catalystcenter-sda-fabric-devices-workflow-manager-module-parameter-config-fabric-devices-device-config-borders-settings-layer3-settings-import-external-routes"><strong>import_external_routes</strong></p>
 <a class="ansibleOptionLink" href="#parameter-config/fabric_devices/device_config/borders_settings/layer3_settings/import_external_routes" title="Permalink to this option"></a><p class="ansible-option-type-line"><span class="ansible-option-type">boolean</span></p>
 </div></td>
@@ -2133,12 +2150,12 @@ see <a class="reference internal" href="#ansible-collections-cisco-catalystcente
 <p>The 'import_external_routes' cannot be updated.</p>
 <p class="ansible-option-line"><span class="ansible-option-choices">Choices:</span></p>
 <ul class="simple">
-<li><p><a href="#id41"><span class="problematic" id="id42">:ansible-option-choices-entry:`false`</span></a></p></li>
-<li><p><a href="#id43"><span class="problematic" id="id44">:ansible-option-choices-entry-default:`true`</span></a> <span class="ansible-option-choices-default-mark">← (default)</span></p></li>
+<li><p><a href="#id45"><span class="problematic" id="id46">:ansible-option-choices-entry:`false`</span></a></p></li>
+<li><p><a href="#id47"><span class="problematic" id="id48">:ansible-option-choices-entry-default:`true`</span></a> <span class="ansible-option-choices-default-mark">← (default)</span></p></li>
 </ul>
 </div></td>
 </tr>
-<tr class="row-odd"><td><div class="ansible-option-indent"></div><div class="ansible-option-indent"></div><div class="ansible-option-indent"></div><div class="ansible-option-indent"></div><div class="ansible-option-indent"></div><div class="ansible-option-cell">
+<tr class="row-even"><td><div class="ansible-option-indent"></div><div class="ansible-option-indent"></div><div class="ansible-option-indent"></div><div class="ansible-option-indent"></div><div class="ansible-option-indent"></div><div class="ansible-option-cell">
 <div class="ansibleOptionAnchor" id="parameter-config/fabric_devices/device_config/borders_settings/layer3_settings/is_default_exit"></div><p class="ansible-option-title" id="ansible-collections-cisco-catalystcenter-sda-fabric-devices-workflow-manager-module-parameter-config-fabric-devices-device-config-borders-settings-layer3-settings-is-default-exit"><strong>is_default_exit</strong></p>
 <a class="ansibleOptionLink" href="#parameter-config/fabric_devices/device_config/borders_settings/layer3_settings/is_default_exit" title="Permalink to this option"></a><p class="ansible-option-type-line"><span class="ansible-option-type">boolean</span></p>
 </div></td>
@@ -2146,12 +2163,12 @@ see <a class="reference internal" href="#ansible-collections-cisco-catalystcente
 <p>The `is_default_exit` cannot be updated.</p>
 <p class="ansible-option-line"><span class="ansible-option-choices">Choices:</span></p>
 <ul class="simple">
-<li><p><a href="#id45"><span class="problematic" id="id46">:ansible-option-choices-entry:`false`</span></a></p></li>
-<li><p><a href="#id47"><span class="problematic" id="id48">:ansible-option-choices-entry-default:`true`</span></a> <span class="ansible-option-choices-default-mark">← (default)</span></p></li>
+<li><p><a href="#id49"><span class="problematic" id="id50">:ansible-option-choices-entry:`false`</span></a></p></li>
+<li><p><a href="#id51"><span class="problematic" id="id52">:ansible-option-choices-entry-default:`true`</span></a> <span class="ansible-option-choices-default-mark">← (default)</span></p></li>
 </ul>
 </div></td>
 </tr>
-<tr class="row-even"><td><div class="ansible-option-indent"></div><div class="ansible-option-indent"></div><div class="ansible-option-indent"></div><div class="ansible-option-indent"></div><div class="ansible-option-indent"></div><div class="ansible-option-cell">
+<tr class="row-odd"><td><div class="ansible-option-indent"></div><div class="ansible-option-indent"></div><div class="ansible-option-indent"></div><div class="ansible-option-indent"></div><div class="ansible-option-indent"></div><div class="ansible-option-cell">
 <div class="ansibleOptionAnchor" id="parameter-config/fabric_devices/device_config/borders_settings/layer3_settings/local_autonomous_system_number"></div><p class="ansible-option-title" id="ansible-collections-cisco-catalystcenter-sda-fabric-devices-workflow-manager-module-parameter-config-fabric-devices-device-config-borders-settings-layer3-settings-local-autonomous-system-number"><strong>local_autonomous_system_number</strong></p>
 <a class="ansibleOptionLink" href="#parameter-config/fabric_devices/device_config/borders_settings/layer3_settings/local_autonomous_system_number" title="Permalink to this option"></a><p class="ansible-option-type-line"><span class="ansible-option-type">string</span> / <span class="ansible-option-required">required</span></p>
 </div></td>
@@ -2162,7 +2179,7 @@ see <a class="reference internal" href="#ansible-collections-cisco-catalystcente
 <p>Dot notation (1.0 to 65535.65535) is also allowed. For example, 65534.65535.</p>
 </div></td>
 </tr>
-<tr class="row-odd"><td><div class="ansible-option-indent"></div><div class="ansible-option-indent"></div><div class="ansible-option-indent"></div><div class="ansible-option-indent"></div><div class="ansible-option-indent"></div><div class="ansible-option-cell">
+<tr class="row-even"><td><div class="ansible-option-indent"></div><div class="ansible-option-indent"></div><div class="ansible-option-indent"></div><div class="ansible-option-indent"></div><div class="ansible-option-indent"></div><div class="ansible-option-cell">
 <div class="ansibleOptionAnchor" id="parameter-config/fabric_devices/device_config/borders_settings/layer3_settings/prepend_autonomous_system_count"></div><p class="ansible-option-title" id="ansible-collections-cisco-catalystcenter-sda-fabric-devices-workflow-manager-module-parameter-config-fabric-devices-device-config-borders-settings-layer3-settings-prepend-autonomous-system-count"><strong>prepend_autonomous_system_count</strong></p>
 <a class="ansibleOptionLink" href="#parameter-config/fabric_devices/device_config/borders_settings/layer3_settings/prepend_autonomous_system_count" title="Permalink to this option"></a><p class="ansible-option-type-line"><span class="ansible-option-type">integer</span></p>
 </div></td>
@@ -2170,10 +2187,10 @@ see <a class="reference internal" href="#ansible-collections-cisco-catalystcente
 <p>It makes the route less attractive to external peers.</p>
 <p>Acceptable range is from 1 to 10. If not set, the default value is 0.</p>
 <p>This parameter can be updated.</p>
-<p class="ansible-option-line"><span class="ansible-option-default-bold">Default:</span> <a href="#id49"><span class="problematic" id="id50">:ansible-option-default:`0`</span></a></p>
+<p class="ansible-option-line"><span class="ansible-option-default-bold">Default:</span> <a href="#id53"><span class="problematic" id="id54">:ansible-option-default:`0`</span></a></p>
 </div></td>
 </tr>
-<tr class="row-even"><td><div class="ansible-option-indent"></div><div class="ansible-option-indent"></div><div class="ansible-option-indent"></div><div class="ansible-option-cell">
+<tr class="row-odd"><td><div class="ansible-option-indent"></div><div class="ansible-option-indent"></div><div class="ansible-option-indent"></div><div class="ansible-option-cell">
 <div class="ansibleOptionAnchor" id="parameter-config/fabric_devices/device_config/device_ip"></div><p class="ansible-option-title" id="ansible-collections-cisco-catalystcenter-sda-fabric-devices-workflow-manager-module-parameter-config-fabric-devices-device-config-device-ip"><strong>device_ip</strong></p>
 <a class="ansibleOptionLink" href="#parameter-config/fabric_devices/device_config/device_ip" title="Permalink to this option"></a><p class="ansible-option-type-line"><span class="ansible-option-type">string</span> / <span class="ansible-option-required">required</span></p>
 </div></td>
@@ -2183,7 +2200,7 @@ see <a class="reference internal" href="#ansible-collections-cisco-catalystcente
 <p>For deleting a device, the device will be deleted if the user does not pass the layer3_handoff_ip_transit, layer3_handoff_sda_transit and layer2_handoff with the state as deleted.</p>
 </div></td>
 </tr>
-<tr class="row-odd"><td><div class="ansible-option-indent"></div><div class="ansible-option-indent"></div><div class="ansible-option-indent"></div><div class="ansible-option-cell">
+<tr class="row-even"><td><div class="ansible-option-indent"></div><div class="ansible-option-indent"></div><div class="ansible-option-indent"></div><div class="ansible-option-cell">
 <div class="ansibleOptionAnchor" id="parameter-config/fabric_devices/device_config/device_roles"></div><p class="ansible-option-title" id="ansible-collections-cisco-catalystcenter-sda-fabric-devices-workflow-manager-module-parameter-config-fabric-devices-device-config-device-roles"><strong>device_roles</strong></p>
 <a class="ansibleOptionLink" href="#parameter-config/fabric_devices/device_config/device_roles" title="Permalink to this option"></a><p class="ansible-option-type-line"><span class="ansible-option-type">list</span> / <span class="ansible-option-elements">elements=string</span></p>
 </div></td>
@@ -2197,91 +2214,91 @@ see <a class="reference internal" href="#ansible-collections-cisco-catalystcente
 <p>For 'WIRELESS_CONTROLLER_NODE', the check for the provisioning status will be added in 2.3.7.6 SDK.</p>
 <p class="ansible-option-line"><span class="ansible-option-choices">Choices:</span></p>
 <ul class="simple">
-<li><p><a href="#id51"><span class="problematic" id="id52">:ansible-option-choices-entry:`&quot;CONTROL\_PLANE\_NODE&quot;`</span></a></p></li>
-<li><p><a href="#id53"><span class="problematic" id="id54">:ansible-option-choices-entry:`&quot;EDGE\_NODE&quot;`</span></a></p></li>
-<li><p><a href="#id55"><span class="problematic" id="id56">:ansible-option-choices-entry:`&quot;BORDER\_NODE&quot;`</span></a></p></li>
-<li><p><a href="#id57"><span class="problematic" id="id58">:ansible-option-choices-entry:`&quot;WIRELESS\_CONTROLLER\_NODE&quot;`</span></a></p></li>
+<li><p><a href="#id55"><span class="problematic" id="id56">:ansible-option-choices-entry:`&quot;CONTROL\_PLANE\_NODE&quot;`</span></a></p></li>
+<li><p><a href="#id57"><span class="problematic" id="id58">:ansible-option-choices-entry:`&quot;EDGE\_NODE&quot;`</span></a></p></li>
+<li><p><a href="#id59"><span class="problematic" id="id60">:ansible-option-choices-entry:`&quot;BORDER\_NODE&quot;`</span></a></p></li>
+<li><p><a href="#id61"><span class="problematic" id="id62">:ansible-option-choices-entry:`&quot;WIRELESS\_CONTROLLER\_NODE&quot;`</span></a></p></li>
 </ul>
 </div></td>
 </tr>
-<tr class="row-even"><td><div class="ansible-option-indent"></div><div class="ansible-option-indent"></div><div class="ansible-option-indent"></div><div class="ansible-option-cell">
+<tr class="row-odd"><td><div class="ansible-option-indent"></div><div class="ansible-option-indent"></div><div class="ansible-option-indent"></div><div class="ansible-option-cell">
 <div class="ansibleOptionAnchor" id="parameter-config/fabric_devices/device_config/wireless_controller_settings"></div><p class="ansible-option-title" id="ansible-collections-cisco-catalystcenter-sda-fabric-devices-workflow-manager-module-parameter-config-fabric-devices-device-config-wireless-controller-settings"><strong>wireless_controller_settings</strong></p>
 <a class="ansibleOptionLink" href="#parameter-config/fabric_devices/device_config/wireless_controller_settings" title="Permalink to this option"></a><p class="ansible-option-type-line"><span class="ansible-option-type">dictionary</span></p>
 </div></td>
 <td><div class="ansible-option-indent-desc"></div><div class="ansible-option-indent-desc"></div><div class="ansible-option-indent-desc"></div><div class="ansible-option-cell"><p>Dictionary containing wireless controller configurations to be applied to a network switch in a Cisco Catalyst Center SDA fabric. This includes enabling/disabling wireless mode, configuring primary and secondary managed AP locations, setting rolling AP upgrade behavior, and optionally reloading the device after disabling the wireless capabilities on the controller.</p>
 </div></td>
 </tr>
-<tr class="row-odd"><td><div class="ansible-option-indent"></div><div class="ansible-option-indent"></div><div class="ansible-option-indent"></div><div class="ansible-option-indent"></div><div class="ansible-option-cell">
+<tr class="row-even"><td><div class="ansible-option-indent"></div><div class="ansible-option-indent"></div><div class="ansible-option-indent"></div><div class="ansible-option-indent"></div><div class="ansible-option-cell">
 <div class="ansibleOptionAnchor" id="parameter-config/fabric_devices/device_config/wireless_controller_settings/enable"></div><p class="ansible-option-title" id="ansible-collections-cisco-catalystcenter-sda-fabric-devices-workflow-manager-module-parameter-config-fabric-devices-device-config-wireless-controller-settings-enable"><strong>enable</strong></p>
 <a class="ansibleOptionLink" href="#parameter-config/fabric_devices/device_config/wireless_controller_settings/enable" title="Permalink to this option"></a><p class="ansible-option-type-line"><span class="ansible-option-type">boolean</span></p>
 </div></td>
 <td><div class="ansible-option-indent-desc"></div><div class="ansible-option-indent-desc"></div><div class="ansible-option-indent-desc"></div><div class="ansible-option-indent-desc"></div><div class="ansible-option-cell"><p>Boolean flag indicating whether wireless controller mode should be enabled (`true`) or disabled (`false`) on the switch.</p>
 <p class="ansible-option-line"><span class="ansible-option-choices">Choices:</span></p>
 <ul class="simple">
-<li><p><a href="#id59"><span class="problematic" id="id60">:ansible-option-choices-entry:`false`</span></a></p></li>
-<li><p><a href="#id61"><span class="problematic" id="id62">:ansible-option-choices-entry:`true`</span></a></p></li>
+<li><p><a href="#id63"><span class="problematic" id="id64">:ansible-option-choices-entry:`false`</span></a></p></li>
+<li><p><a href="#id65"><span class="problematic" id="id66">:ansible-option-choices-entry:`true`</span></a></p></li>
 </ul>
 </div></td>
 </tr>
-<tr class="row-even"><td><div class="ansible-option-indent"></div><div class="ansible-option-indent"></div><div class="ansible-option-indent"></div><div class="ansible-option-indent"></div><div class="ansible-option-cell">
+<tr class="row-odd"><td><div class="ansible-option-indent"></div><div class="ansible-option-indent"></div><div class="ansible-option-indent"></div><div class="ansible-option-indent"></div><div class="ansible-option-cell">
 <div class="ansibleOptionAnchor" id="parameter-config/fabric_devices/device_config/wireless_controller_settings/primary_managed_ap_locations"></div><p class="ansible-option-title" id="ansible-collections-cisco-catalystcenter-sda-fabric-devices-workflow-manager-module-parameter-config-fabric-devices-device-config-wireless-controller-settings-primary-managed-ap-locations"><strong>primary_managed_ap_locations</strong></p>
 <a class="ansibleOptionLink" href="#parameter-config/fabric_devices/device_config/wireless_controller_settings/primary_managed_ap_locations" title="Permalink to this option"></a><p class="ansible-option-type-line"><span class="ansible-option-type">list</span> / <span class="ansible-option-elements">elements=string</span></p>
 </div></td>
 <td><div class="ansible-option-indent-desc"></div><div class="ansible-option-indent-desc"></div><div class="ansible-option-indent-desc"></div><div class="ansible-option-indent-desc"></div><div class="ansible-option-cell"><p>List of strings representing the site hierarchy paths (e.g., &quot;Global/Area/Site&quot;) where the switch is configured as the primary AP controller.</p>
 </div></td>
 </tr>
-<tr class="row-odd"><td><div class="ansible-option-indent"></div><div class="ansible-option-indent"></div><div class="ansible-option-indent"></div><div class="ansible-option-indent"></div><div class="ansible-option-cell">
+<tr class="row-even"><td><div class="ansible-option-indent"></div><div class="ansible-option-indent"></div><div class="ansible-option-indent"></div><div class="ansible-option-indent"></div><div class="ansible-option-cell">
 <div class="ansibleOptionAnchor" id="parameter-config/fabric_devices/device_config/wireless_controller_settings/reload"></div><p class="ansible-option-title" id="ansible-collections-cisco-catalystcenter-sda-fabric-devices-workflow-manager-module-parameter-config-fabric-devices-device-config-wireless-controller-settings-reload"><strong>reload</strong></p>
 <a class="ansibleOptionLink" href="#parameter-config/fabric_devices/device_config/wireless_controller_settings/reload" title="Permalink to this option"></a><p class="ansible-option-type-line"><span class="ansible-option-type">boolean</span></p>
 </div></td>
 <td><div class="ansible-option-indent-desc"></div><div class="ansible-option-indent-desc"></div><div class="ansible-option-indent-desc"></div><div class="ansible-option-indent-desc"></div><div class="ansible-option-cell"><p>Boolean flag that triggers a reload of the switch when set to `true` and wireless capabilities are being disabled. The reload ensures cleanup of controller-related configurations.</p>
 <p class="ansible-option-line"><span class="ansible-option-choices">Choices:</span></p>
 <ul class="simple">
-<li><p><a href="#id63"><span class="problematic" id="id64">:ansible-option-choices-entry-default:`false`</span></a> <span class="ansible-option-choices-default-mark">← (default)</span></p></li>
-<li><p><a href="#id65"><span class="problematic" id="id66">:ansible-option-choices-entry:`true`</span></a></p></li>
+<li><p><a href="#id67"><span class="problematic" id="id68">:ansible-option-choices-entry-default:`false`</span></a> <span class="ansible-option-choices-default-mark">← (default)</span></p></li>
+<li><p><a href="#id69"><span class="problematic" id="id70">:ansible-option-choices-entry:`true`</span></a></p></li>
 </ul>
 </div></td>
 </tr>
-<tr class="row-even"><td><div class="ansible-option-indent"></div><div class="ansible-option-indent"></div><div class="ansible-option-indent"></div><div class="ansible-option-indent"></div><div class="ansible-option-cell">
+<tr class="row-odd"><td><div class="ansible-option-indent"></div><div class="ansible-option-indent"></div><div class="ansible-option-indent"></div><div class="ansible-option-indent"></div><div class="ansible-option-cell">
 <div class="ansibleOptionAnchor" id="parameter-config/fabric_devices/device_config/wireless_controller_settings/rolling_ap_upgrade"></div><p class="ansible-option-title" id="ansible-collections-cisco-catalystcenter-sda-fabric-devices-workflow-manager-module-parameter-config-fabric-devices-device-config-wireless-controller-settings-rolling-ap-upgrade"><strong>rolling_ap_upgrade</strong></p>
 <a class="ansibleOptionLink" href="#parameter-config/fabric_devices/device_config/wireless_controller_settings/rolling_ap_upgrade" title="Permalink to this option"></a><p class="ansible-option-type-line"><span class="ansible-option-type">dictionary</span></p>
 </div></td>
 <td><div class="ansible-option-indent-desc"></div><div class="ansible-option-indent-desc"></div><div class="ansible-option-indent-desc"></div><div class="ansible-option-indent-desc"></div><div class="ansible-option-cell"><p>Dictionary for configuring rolling AP upgrade settings. These settings define how APs reboot during a firmware upgrade to minimize service disruption.</p>
 </div></td>
 </tr>
-<tr class="row-odd"><td><div class="ansible-option-indent"></div><div class="ansible-option-indent"></div><div class="ansible-option-indent"></div><div class="ansible-option-indent"></div><div class="ansible-option-indent"></div><div class="ansible-option-cell">
+<tr class="row-even"><td><div class="ansible-option-indent"></div><div class="ansible-option-indent"></div><div class="ansible-option-indent"></div><div class="ansible-option-indent"></div><div class="ansible-option-indent"></div><div class="ansible-option-cell">
 <div class="ansibleOptionAnchor" id="parameter-config/fabric_devices/device_config/wireless_controller_settings/rolling_ap_upgrade/ap_reboot_percentage"></div><p class="ansible-option-title" id="ansible-collections-cisco-catalystcenter-sda-fabric-devices-workflow-manager-module-parameter-config-fabric-devices-device-config-wireless-controller-settings-rolling-ap-upgrade-ap-reboot-percentage"><strong>ap_reboot_percentage</strong></p>
 <a class="ansibleOptionLink" href="#parameter-config/fabric_devices/device_config/wireless_controller_settings/rolling_ap_upgrade/ap_reboot_percentage" title="Permalink to this option"></a><p class="ansible-option-type-line"><span class="ansible-option-type">integer</span></p>
 </div></td>
 <td><div class="ansible-option-indent-desc"></div><div class="ansible-option-indent-desc"></div><div class="ansible-option-indent-desc"></div><div class="ansible-option-indent-desc"></div><div class="ansible-option-indent-desc"></div><div class="ansible-option-cell"><p>Integer value specifying the percentage of APs that are allowed to reboot at once during a rolling upgrade. This setting applies only when rolling AP upgrades are enabled.</p>
 <p class="ansible-option-line"><span class="ansible-option-choices">Choices:</span></p>
 <ul class="simple">
-<li><p><a href="#id67"><span class="problematic" id="id68">:ansible-option-choices-entry:`5`</span></a></p></li>
-<li><p><a href="#id69"><span class="problematic" id="id70">:ansible-option-choices-entry:`15`</span></a></p></li>
-<li><p><a href="#id71"><span class="problematic" id="id72">:ansible-option-choices-entry:`25`</span></a></p></li>
+<li><p><a href="#id71"><span class="problematic" id="id72">:ansible-option-choices-entry:`5`</span></a></p></li>
+<li><p><a href="#id73"><span class="problematic" id="id74">:ansible-option-choices-entry:`15`</span></a></p></li>
+<li><p><a href="#id75"><span class="problematic" id="id76">:ansible-option-choices-entry:`25`</span></a></p></li>
 </ul>
 </div></td>
 </tr>
-<tr class="row-even"><td><div class="ansible-option-indent"></div><div class="ansible-option-indent"></div><div class="ansible-option-indent"></div><div class="ansible-option-indent"></div><div class="ansible-option-indent"></div><div class="ansible-option-cell">
+<tr class="row-odd"><td><div class="ansible-option-indent"></div><div class="ansible-option-indent"></div><div class="ansible-option-indent"></div><div class="ansible-option-indent"></div><div class="ansible-option-indent"></div><div class="ansible-option-cell">
 <div class="ansibleOptionAnchor" id="parameter-config/fabric_devices/device_config/wireless_controller_settings/rolling_ap_upgrade/enable"></div><p class="ansible-option-title" id="ansible-collections-cisco-catalystcenter-sda-fabric-devices-workflow-manager-module-parameter-config-fabric-devices-device-config-wireless-controller-settings-rolling-ap-upgrade-enable"><strong>enable</strong></p>
 <a class="ansibleOptionLink" href="#parameter-config/fabric_devices/device_config/wireless_controller_settings/rolling_ap_upgrade/enable" title="Permalink to this option"></a><p class="ansible-option-type-line"><span class="ansible-option-type">boolean</span></p>
 </div></td>
 <td><div class="ansible-option-indent-desc"></div><div class="ansible-option-indent-desc"></div><div class="ansible-option-indent-desc"></div><div class="ansible-option-indent-desc"></div><div class="ansible-option-indent-desc"></div><div class="ansible-option-cell"><p>Boolean flag indicating whether rolling AP upgrades should be enabled for the switch. This helps ensure that not all APs reboot simultaneously during upgrades.</p>
 <p class="ansible-option-line"><span class="ansible-option-choices">Choices:</span></p>
 <ul class="simple">
-<li><p><a href="#id73"><span class="problematic" id="id74">:ansible-option-choices-entry:`false`</span></a></p></li>
-<li><p><a href="#id75"><span class="problematic" id="id76">:ansible-option-choices-entry:`true`</span></a></p></li>
+<li><p><a href="#id77"><span class="problematic" id="id78">:ansible-option-choices-entry:`false`</span></a></p></li>
+<li><p><a href="#id79"><span class="problematic" id="id80">:ansible-option-choices-entry:`true`</span></a></p></li>
 </ul>
 </div></td>
 </tr>
-<tr class="row-odd"><td><div class="ansible-option-indent"></div><div class="ansible-option-indent"></div><div class="ansible-option-indent"></div><div class="ansible-option-indent"></div><div class="ansible-option-cell">
+<tr class="row-even"><td><div class="ansible-option-indent"></div><div class="ansible-option-indent"></div><div class="ansible-option-indent"></div><div class="ansible-option-indent"></div><div class="ansible-option-cell">
 <div class="ansibleOptionAnchor" id="parameter-config/fabric_devices/device_config/wireless_controller_settings/secondary_managed_ap_locations"></div><p class="ansible-option-title" id="ansible-collections-cisco-catalystcenter-sda-fabric-devices-workflow-manager-module-parameter-config-fabric-devices-device-config-wireless-controller-settings-secondary-managed-ap-locations"><strong>secondary_managed_ap_locations</strong></p>
 <a class="ansibleOptionLink" href="#parameter-config/fabric_devices/device_config/wireless_controller_settings/secondary_managed_ap_locations" title="Permalink to this option"></a><p class="ansible-option-type-line"><span class="ansible-option-type">list</span> / <span class="ansible-option-elements">elements=string</span></p>
 </div></td>
 <td><div class="ansible-option-indent-desc"></div><div class="ansible-option-indent-desc"></div><div class="ansible-option-indent-desc"></div><div class="ansible-option-indent-desc"></div><div class="ansible-option-cell"><p>List of strings representing the site hierarchy paths (e.g., &quot;Global/Area/Site1&quot;) where the switch is configured as a secondary AP controller.</p>
 </div></td>
 </tr>
-<tr class="row-even"><td><div class="ansible-option-indent"></div><div class="ansible-option-indent"></div><div class="ansible-option-cell">
+<tr class="row-odd"><td><div class="ansible-option-indent"></div><div class="ansible-option-indent"></div><div class="ansible-option-cell">
 <div class="ansibleOptionAnchor" id="parameter-config/fabric_devices/fabric_name"></div><p class="ansible-option-title" id="ansible-collections-cisco-catalystcenter-sda-fabric-devices-workflow-manager-module-parameter-config-fabric-devices-fabric-name"><strong>fabric_name</strong></p>
 <a class="ansibleOptionLink" href="#parameter-config/fabric_devices/fabric_name" title="Permalink to this option"></a><p class="ansible-option-type-line"><span class="ansible-option-type">string</span> / <span class="ansible-option-required">required</span></p>
 </div></td>
@@ -2293,39 +2310,39 @@ see <a class="reference internal" href="#ansible-collections-cisco-catalystcente
 <p>A Fabric sites may also include Fabric Wireless LAN Controllers and Fabric Wireless Access Points.</p>
 </div></td>
 </tr>
-<tr class="row-odd"><td><div class="ansible-option-cell">
+<tr class="row-even"><td><div class="ansible-option-cell">
 <div class="ansibleOptionAnchor" id="parameter-config_verify"></div><p class="ansible-option-title" id="ansible-collections-cisco-catalystcenter-sda-fabric-devices-workflow-manager-module-parameter-config-verify"><strong>config_verify</strong></p>
 <a class="ansibleOptionLink" href="#parameter-config_verify" title="Permalink to this option"></a><p class="ansible-option-type-line"><span class="ansible-option-type">boolean</span></p>
 </div></td>
 <td><div class="ansible-option-cell"><p>Set to True to verify the Cisco Catalyst Center after applying the playbook config.</p>
 <p class="ansible-option-line"><span class="ansible-option-choices">Choices:</span></p>
 <ul class="simple">
-<li><p><a href="#id77"><span class="problematic" id="id78">:ansible-option-choices-entry-default:`false`</span></a> <span class="ansible-option-choices-default-mark">← (default)</span></p></li>
-<li><p><a href="#id79"><span class="problematic" id="id80">:ansible-option-choices-entry:`true`</span></a></p></li>
+<li><p><a href="#id81"><span class="problematic" id="id82">:ansible-option-choices-entry-default:`false`</span></a> <span class="ansible-option-choices-default-mark">← (default)</span></p></li>
+<li><p><a href="#id83"><span class="problematic" id="id84">:ansible-option-choices-entry:`true`</span></a></p></li>
 </ul>
 </div></td>
 </tr>
-<tr class="row-even"><td><div class="ansible-option-cell">
+<tr class="row-odd"><td><div class="ansible-option-cell">
 <div class="ansibleOptionAnchor" id="parameter-state"></div><p class="ansible-option-title" id="ansible-collections-cisco-catalystcenter-sda-fabric-devices-workflow-manager-module-parameter-state"><strong>state</strong></p>
 <a class="ansibleOptionLink" href="#parameter-state" title="Permalink to this option"></a><p class="ansible-option-type-line"><span class="ansible-option-type">string</span></p>
 </div></td>
 <td><div class="ansible-option-cell"><p>The state of Cisco Catalyst Center after module completion.</p>
 <p class="ansible-option-line"><span class="ansible-option-choices">Choices:</span></p>
 <ul class="simple">
-<li><p><a href="#id81"><span class="problematic" id="id82">:ansible-option-choices-entry-default:`&quot;merged&quot;`</span></a> <span class="ansible-option-choices-default-mark">← (default)</span></p></li>
-<li><p><a href="#id83"><span class="problematic" id="id84">:ansible-option-choices-entry:`&quot;deleted&quot;`</span></a></p></li>
+<li><p><a href="#id85"><span class="problematic" id="id86">:ansible-option-choices-entry-default:`&quot;merged&quot;`</span></a> <span class="ansible-option-choices-default-mark">← (default)</span></p></li>
+<li><p><a href="#id87"><span class="problematic" id="id88">:ansible-option-choices-entry:`&quot;deleted&quot;`</span></a></p></li>
 </ul>
 </div></td>
 </tr>
-<tr class="row-odd"><td><div class="ansible-option-cell">
+<tr class="row-even"><td><div class="ansible-option-cell">
 <div class="ansibleOptionAnchor" id="parameter-validate_response_schema"></div><p class="ansible-option-title" id="ansible-collections-cisco-catalystcenter-sda-fabric-devices-workflow-manager-module-parameter-validate-response-schema"><strong>validate_response_schema</strong></p>
 <a class="ansibleOptionLink" href="#parameter-validate_response_schema" title="Permalink to this option"></a><p class="ansible-option-type-line"><span class="ansible-option-type">boolean</span></p>
 </div></td>
 <td><div class="ansible-option-cell"><p>Flag for Cisco Catalyst Center SDK to enable the validation of request bodies against a JSON schema.</p>
 <p class="ansible-option-line"><span class="ansible-option-choices">Choices:</span></p>
 <ul class="simple">
-<li><p><a href="#id85"><span class="problematic" id="id86">:ansible-option-choices-entry:`false`</span></a></p></li>
-<li><p><a href="#id87"><span class="problematic" id="id88">:ansible-option-choices-entry-default:`true`</span></a> <span class="ansible-option-choices-default-mark">← (default)</span></p></li>
+<li><p><a href="#id89"><span class="problematic" id="id90">:ansible-option-choices-entry:`false`</span></a></p></li>
+<li><p><a href="#id91"><span class="problematic" id="id92">:ansible-option-choices-entry-default:`true`</span></a> <span class="ansible-option-choices-default-mark">← (default)</span></p></li>
 </ul>
 </div></td>
 </tr>
@@ -2333,7 +2350,7 @@ see <a class="reference internal" href="#ansible-collections-cisco-catalystcente
 </table>
 </section>
 <section id="notes">
-<h2><a class="toc-backref" href="#id118" role="doc-backlink">Notes</a><a class="headerlink" href="#notes" title="Permalink to this heading"></a></h2>
+<h2><a class="toc-backref" href="#id122" role="doc-backlink">Notes</a><a class="headerlink" href="#notes" title="Permalink to this heading"></a></h2>
 <div class="admonition note">
 <p class="admonition-title">Note</p>
 <ul class="simple">
@@ -2352,7 +2369,7 @@ see <a class="reference internal" href="#ansible-collections-cisco-catalystcente
 </div>
 </section>
 <section id="examples">
-<h2><a class="toc-backref" href="#id119" role="doc-backlink">Examples</a><a class="headerlink" href="#examples" title="Permalink to this heading"></a></h2>
+<h2><a class="toc-backref" href="#id123" role="doc-backlink">Examples</a><a class="headerlink" href="#examples" title="Permalink to this heading"></a></h2>
 <div class="highlight-yaml+jinja notranslate"><div class="highlight"><pre><span></span><span class="nn">---</span>
 <span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">Create SDA fabric device with device role as</span>
 <span class="w">    </span><span class="l l-Scalar l-Scalar-Plain">CONTROL_PLANE_NODE</span>
@@ -2771,8 +2788,8 @@ see <a class="reference internal" href="#ansible-collections-cisco-catalystcente
 </div>
 </section>
 <section id="return-values">
-<h2><a class="toc-backref" href="#id120" role="doc-backlink">Return Values</a><a class="headerlink" href="#return-values" title="Permalink to this heading"></a></h2>
-<p>Common return values are documented <a class="reference external" href="https://docs.ansible.com/projects/ansible/latest/reference_appendices/common_return_values.html#common-return-values" title="(in Ansible v14)"><span class="xref std std-ref">here</span></a>, the following are the fields unique to this module:</p>
+<h2><a class="toc-backref" href="#id124" role="doc-backlink">Return Values</a><a class="headerlink" href="#return-values" title="Permalink to this heading"></a></h2>
+<p>Common return values are documented <a class="reference external" href="https://docs.ansible.com/projects/ansible/latest/reference_appendices/common_return_values.html#common-return-values" title="(in Ansible vdevel)"><span class="xref std std-ref">here</span></a>, the following are the fields unique to this module:</p>
 <table class="ansible-option-table docutils align-default" style="width: 100%">
 <thead>
 <tr class="row-odd"><th class="head"><p>Key</p></th>
@@ -2786,7 +2803,7 @@ see <a class="reference internal" href="#ansible-collections-cisco-catalystcente
 </div></td>
 <td><div class="ansible-option-cell"><p>A dictionary or list with the response returned by the Cisco Catalyst Center Python SDK</p>
 <p class="ansible-option-line"><span class="ansible-option-returned-bold">Returned:</span> always</p>
-<p class="ansible-option-line ansible-option-sample"><span class="ansible-option-sample-bold">Sample:</span> <a href="#id89"><span class="problematic" id="id90">:ansible-rv-sample-value:`{&quot;response&quot;: {&quot;taskId&quot;: &quot;str&quot;, &quot;url&quot;: &quot;str&quot;}, &quot;version&quot;: &quot;str&quot;}`</span></a></p>
+<p class="ansible-option-line ansible-option-sample"><span class="ansible-option-sample-bold">Sample:</span> <a href="#id93"><span class="problematic" id="id94">:ansible-rv-sample-value:`{&quot;response&quot;: {&quot;taskId&quot;: &quot;str&quot;, &quot;url&quot;: &quot;str&quot;}, &quot;version&quot;: &quot;str&quot;}`</span></a></p>
 </div></td>
 </tr>
 <tr class="row-odd"><td><div class="ansible-option-cell">
@@ -2795,7 +2812,7 @@ see <a class="reference internal" href="#ansible-collections-cisco-catalystcente
 </div></td>
 <td><div class="ansible-option-cell"><p>A dictionary or list with the response returned by the Cisco Catalyst Center Python SDK</p>
 <p class="ansible-option-line"><span class="ansible-option-returned-bold">Returned:</span> always</p>
-<p class="ansible-option-line ansible-option-sample"><span class="ansible-option-sample-bold">Sample:</span> <a href="#id91"><span class="problematic" id="id92">:ansible-rv-sample-value:`{&quot;response&quot;: {&quot;taskId&quot;: &quot;str&quot;, &quot;url&quot;: &quot;str&quot;}, &quot;version&quot;: &quot;str&quot;}`</span></a></p>
+<p class="ansible-option-line ansible-option-sample"><span class="ansible-option-sample-bold">Sample:</span> <a href="#id95"><span class="problematic" id="id96">:ansible-rv-sample-value:`{&quot;response&quot;: {&quot;taskId&quot;: &quot;str&quot;, &quot;url&quot;: &quot;str&quot;}, &quot;version&quot;: &quot;str&quot;}`</span></a></p>
 </div></td>
 </tr>
 <tr class="row-even"><td><div class="ansible-option-cell">
@@ -2804,7 +2821,7 @@ see <a class="reference internal" href="#ansible-collections-cisco-catalystcente
 </div></td>
 <td><div class="ansible-option-cell"><p>A dictionary or list with the response returned by the Cisco Catalyst Center Python SDK</p>
 <p class="ansible-option-line"><span class="ansible-option-returned-bold">Returned:</span> always</p>
-<p class="ansible-option-line ansible-option-sample"><span class="ansible-option-sample-bold">Sample:</span> <a href="#id93"><span class="problematic" id="id94">:ansible-rv-sample-value:`{&quot;response&quot;: {&quot;taskId&quot;: &quot;str&quot;, &quot;url&quot;: &quot;str&quot;}, &quot;version&quot;: &quot;str&quot;}`</span></a></p>
+<p class="ansible-option-line ansible-option-sample"><span class="ansible-option-sample-bold">Sample:</span> <a href="#id97"><span class="problematic" id="id98">:ansible-rv-sample-value:`{&quot;response&quot;: {&quot;taskId&quot;: &quot;str&quot;, &quot;url&quot;: &quot;str&quot;}, &quot;version&quot;: &quot;str&quot;}`</span></a></p>
 </div></td>
 </tr>
 <tr class="row-odd"><td><div class="ansible-option-cell">
@@ -2813,7 +2830,7 @@ see <a class="reference internal" href="#ansible-collections-cisco-catalystcente
 </div></td>
 <td><div class="ansible-option-cell"><p>A dictionary or list with the response returned by the Cisco Catalyst Center Python SDK</p>
 <p class="ansible-option-line"><span class="ansible-option-returned-bold">Returned:</span> always</p>
-<p class="ansible-option-line ansible-option-sample"><span class="ansible-option-sample-bold">Sample:</span> <a href="#id95"><span class="problematic" id="id96">:ansible-rv-sample-value:`{&quot;response&quot;: {&quot;taskId&quot;: &quot;str&quot;, &quot;url&quot;: &quot;str&quot;}, &quot;version&quot;: &quot;str&quot;}`</span></a></p>
+<p class="ansible-option-line ansible-option-sample"><span class="ansible-option-sample-bold">Sample:</span> <a href="#id99"><span class="problematic" id="id100">:ansible-rv-sample-value:`{&quot;response&quot;: {&quot;taskId&quot;: &quot;str&quot;, &quot;url&quot;: &quot;str&quot;}, &quot;version&quot;: &quot;str&quot;}`</span></a></p>
 </div></td>
 </tr>
 <tr class="row-even"><td><div class="ansible-option-cell">
@@ -2822,7 +2839,7 @@ see <a class="reference internal" href="#ansible-collections-cisco-catalystcente
 </div></td>
 <td><div class="ansible-option-cell"><p>A dictionary or list with the response returned by the Cisco Catalyst Center Python SDK</p>
 <p class="ansible-option-line"><span class="ansible-option-returned-bold">Returned:</span> always</p>
-<p class="ansible-option-line ansible-option-sample"><span class="ansible-option-sample-bold">Sample:</span> <a href="#id97"><span class="problematic" id="id98">:ansible-rv-sample-value:`{&quot;response&quot;: {&quot;endTime&quot;: &quot;int&quot;, &quot;id&quot;: &quot;str&quot;, &quot;lastUpdate&quot;: &quot;int&quot;, &quot;resultLocation&quot;: &quot;str&quot;, &quot;startTime&quot;: &quot;int&quot;, &quot;status&quot;: &quot;str&quot;, &quot;version&quot;: &quot;int&quot;}, &quot;version&quot;: &quot;str&quot;}`</span></a></p>
+<p class="ansible-option-line ansible-option-sample"><span class="ansible-option-sample-bold">Sample:</span> <a href="#id101"><span class="problematic" id="id102">:ansible-rv-sample-value:`{&quot;response&quot;: {&quot;endTime&quot;: &quot;int&quot;, &quot;id&quot;: &quot;str&quot;, &quot;lastUpdate&quot;: &quot;int&quot;, &quot;resultLocation&quot;: &quot;str&quot;, &quot;startTime&quot;: &quot;int&quot;, &quot;status&quot;: &quot;str&quot;, &quot;version&quot;: &quot;int&quot;}, &quot;version&quot;: &quot;str&quot;}`</span></a></p>
 </div></td>
 </tr>
 <tr class="row-odd"><td><div class="ansible-option-cell">
@@ -2831,7 +2848,7 @@ see <a class="reference internal" href="#ansible-collections-cisco-catalystcente
 </div></td>
 <td><div class="ansible-option-cell"><p>A dictionary or list with the response returned by the Cisco Catalyst Center Python SDK</p>
 <p class="ansible-option-line"><span class="ansible-option-returned-bold">Returned:</span> always</p>
-<p class="ansible-option-line ansible-option-sample"><span class="ansible-option-sample-bold">Sample:</span> <a href="#id99"><span class="problematic" id="id100">:ansible-rv-sample-value:`{&quot;response&quot;: {&quot;taskId&quot;: &quot;str&quot;, &quot;url&quot;: &quot;str&quot;}, &quot;version&quot;: &quot;str&quot;}`</span></a></p>
+<p class="ansible-option-line ansible-option-sample"><span class="ansible-option-sample-bold">Sample:</span> <a href="#id103"><span class="problematic" id="id104">:ansible-rv-sample-value:`{&quot;response&quot;: {&quot;taskId&quot;: &quot;str&quot;, &quot;url&quot;: &quot;str&quot;}, &quot;version&quot;: &quot;str&quot;}`</span></a></p>
 </div></td>
 </tr>
 <tr class="row-even"><td><div class="ansible-option-cell">
@@ -2840,7 +2857,7 @@ see <a class="reference internal" href="#ansible-collections-cisco-catalystcente
 </div></td>
 <td><div class="ansible-option-cell"><p>A dictionary or list with the response returned by the Cisco Catalyst Center Python SDK</p>
 <p class="ansible-option-line"><span class="ansible-option-returned-bold">Returned:</span> always</p>
-<p class="ansible-option-line ansible-option-sample"><span class="ansible-option-sample-bold">Sample:</span> <a href="#id101"><span class="problematic" id="id102">:ansible-rv-sample-value:`{&quot;response&quot;: {&quot;taskId&quot;: &quot;str&quot;, &quot;url&quot;: &quot;str&quot;}, &quot;version&quot;: &quot;str&quot;}`</span></a></p>
+<p class="ansible-option-line ansible-option-sample"><span class="ansible-option-sample-bold">Sample:</span> <a href="#id105"><span class="problematic" id="id106">:ansible-rv-sample-value:`{&quot;response&quot;: {&quot;taskId&quot;: &quot;str&quot;, &quot;url&quot;: &quot;str&quot;}, &quot;version&quot;: &quot;str&quot;}`</span></a></p>
 </div></td>
 </tr>
 <tr class="row-odd"><td><div class="ansible-option-cell">
@@ -2849,7 +2866,7 @@ see <a class="reference internal" href="#ansible-collections-cisco-catalystcente
 </div></td>
 <td><div class="ansible-option-cell"><p>A dictionary or list with the response returned by the Cisco Catalyst Center Python SDK</p>
 <p class="ansible-option-line"><span class="ansible-option-returned-bold">Returned:</span> always</p>
-<p class="ansible-option-line ansible-option-sample"><span class="ansible-option-sample-bold">Sample:</span> <a href="#id103"><span class="problematic" id="id104">:ansible-rv-sample-value:`{&quot;response&quot;: {&quot;taskId&quot;: &quot;str&quot;, &quot;url&quot;: &quot;str&quot;}, &quot;version&quot;: &quot;str&quot;}`</span></a></p>
+<p class="ansible-option-line ansible-option-sample"><span class="ansible-option-sample-bold">Sample:</span> <a href="#id107"><span class="problematic" id="id108">:ansible-rv-sample-value:`{&quot;response&quot;: {&quot;taskId&quot;: &quot;str&quot;, &quot;url&quot;: &quot;str&quot;}, &quot;version&quot;: &quot;str&quot;}`</span></a></p>
 </div></td>
 </tr>
 <tr class="row-even"><td><div class="ansible-option-cell">
@@ -2858,7 +2875,7 @@ see <a class="reference internal" href="#ansible-collections-cisco-catalystcente
 </div></td>
 <td><div class="ansible-option-cell"><p>A dictionary or list with the response returned by the Cisco Catalyst Center Python SDK</p>
 <p class="ansible-option-line"><span class="ansible-option-returned-bold">Returned:</span> always</p>
-<p class="ansible-option-line ansible-option-sample"><span class="ansible-option-sample-bold">Sample:</span> <a href="#id105"><span class="problematic" id="id106">:ansible-rv-sample-value:`{&quot;response&quot;: {&quot;taskId&quot;: &quot;str&quot;, &quot;url&quot;: &quot;str&quot;}, &quot;version&quot;: &quot;str&quot;}`</span></a></p>
+<p class="ansible-option-line ansible-option-sample"><span class="ansible-option-sample-bold">Sample:</span> <a href="#id109"><span class="problematic" id="id110">:ansible-rv-sample-value:`{&quot;response&quot;: {&quot;taskId&quot;: &quot;str&quot;, &quot;url&quot;: &quot;str&quot;}, &quot;version&quot;: &quot;str&quot;}`</span></a></p>
 </div></td>
 </tr>
 <tr class="row-odd"><td><div class="ansible-option-cell">
@@ -2867,7 +2884,7 @@ see <a class="reference internal" href="#ansible-collections-cisco-catalystcente
 </div></td>
 <td><div class="ansible-option-cell"><p>A dictionary or list with the response returned by the Cisco Catalyst Center Python SDK</p>
 <p class="ansible-option-line"><span class="ansible-option-returned-bold">Returned:</span> always</p>
-<p class="ansible-option-line ansible-option-sample"><span class="ansible-option-sample-bold">Sample:</span> <a href="#id107"><span class="problematic" id="id108">:ansible-rv-sample-value:`{&quot;response&quot;: {&quot;taskId&quot;: &quot;str&quot;, &quot;url&quot;: &quot;str&quot;}, &quot;version&quot;: &quot;str&quot;}`</span></a></p>
+<p class="ansible-option-line ansible-option-sample"><span class="ansible-option-sample-bold">Sample:</span> <a href="#id111"><span class="problematic" id="id112">:ansible-rv-sample-value:`{&quot;response&quot;: {&quot;taskId&quot;: &quot;str&quot;, &quot;url&quot;: &quot;str&quot;}, &quot;version&quot;: &quot;str&quot;}`</span></a></p>
 </div></td>
 </tr>
 <tr class="row-even"><td><div class="ansible-option-cell">
@@ -2876,7 +2893,7 @@ see <a class="reference internal" href="#ansible-collections-cisco-catalystcente
 </div></td>
 <td><div class="ansible-option-cell"><p>A dictionary or list with the response returned by the Cisco Catalyst Center Python SDK</p>
 <p class="ansible-option-line"><span class="ansible-option-returned-bold">Returned:</span> always</p>
-<p class="ansible-option-line ansible-option-sample"><span class="ansible-option-sample-bold">Sample:</span> <a href="#id109"><span class="problematic" id="id110">:ansible-rv-sample-value:`{&quot;response&quot;: {&quot;taskId&quot;: &quot;str&quot;, &quot;url&quot;: &quot;str&quot;}, &quot;version&quot;: &quot;str&quot;}`</span></a></p>
+<p class="ansible-option-line ansible-option-sample"><span class="ansible-option-sample-bold">Sample:</span> <a href="#id113"><span class="problematic" id="id114">:ansible-rv-sample-value:`{&quot;response&quot;: {&quot;taskId&quot;: &quot;str&quot;, &quot;url&quot;: &quot;str&quot;}, &quot;version&quot;: &quot;str&quot;}`</span></a></p>
 </div></td>
 </tr>
 <tr class="row-odd"><td><div class="ansible-option-cell">
@@ -2885,7 +2902,7 @@ see <a class="reference internal" href="#ansible-collections-cisco-catalystcente
 </div></td>
 <td><div class="ansible-option-cell"><p>A dictionary or list with the response returned by the Cisco Catalyst Center Python SDK</p>
 <p class="ansible-option-line"><span class="ansible-option-returned-bold">Returned:</span> always</p>
-<p class="ansible-option-line ansible-option-sample"><span class="ansible-option-sample-bold">Sample:</span> <a href="#id111"><span class="problematic" id="id112">:ansible-rv-sample-value:`{&quot;response&quot;: {&quot;taskId&quot;: &quot;str&quot;, &quot;url&quot;: &quot;str&quot;}, &quot;version&quot;: &quot;str&quot;}`</span></a></p>
+<p class="ansible-option-line ansible-option-sample"><span class="ansible-option-sample-bold">Sample:</span> <a href="#id115"><span class="problematic" id="id116">:ansible-rv-sample-value:`{&quot;response&quot;: {&quot;taskId&quot;: &quot;str&quot;, &quot;url&quot;: &quot;str&quot;}, &quot;version&quot;: &quot;str&quot;}`</span></a></p>
 </div></td>
 </tr>
 <tr class="row-even"><td><div class="ansible-option-cell">
@@ -2894,7 +2911,7 @@ see <a class="reference internal" href="#ansible-collections-cisco-catalystcente
 </div></td>
 <td><div class="ansible-option-cell"><p>A dictionary or list with the response returned by the Cisco Catalyst Center Python SDK</p>
 <p class="ansible-option-line"><span class="ansible-option-returned-bold">Returned:</span> always</p>
-<p class="ansible-option-line ansible-option-sample"><span class="ansible-option-sample-bold">Sample:</span> <a href="#id113"><span class="problematic" id="id114">:ansible-rv-sample-value:`{&quot;response&quot;: {&quot;taskId&quot;: &quot;str&quot;, &quot;url&quot;: &quot;str&quot;}, &quot;version&quot;: &quot;str&quot;}`</span></a></p>
+<p class="ansible-option-line ansible-option-sample"><span class="ansible-option-sample-bold">Sample:</span> <a href="#id117"><span class="problematic" id="id118">:ansible-rv-sample-value:`{&quot;response&quot;: {&quot;taskId&quot;: &quot;str&quot;, &quot;url&quot;: &quot;str&quot;}, &quot;version&quot;: &quot;str&quot;}`</span></a></p>
 </div></td>
 </tr>
 </tbody>

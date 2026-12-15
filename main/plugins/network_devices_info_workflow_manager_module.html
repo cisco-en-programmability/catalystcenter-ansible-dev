@@ -1136,6 +1136,8 @@
 <li class="toctree-l4"><a class="reference internal" href="swim_trigger_activation_module.html">cisco.catalystcenter.swim_trigger_activation module -- Resource module for Swim Trigger Activation</a></li>
 <li class="toctree-l4"><a class="reference internal" href="swim_trigger_distribution_module.html">cisco.catalystcenter.swim_trigger_distribution module -- Resource module for Swim Trigger Distribution</a></li>
 <li class="toctree-l4"><a class="reference internal" href="swim_workflow_manager_module.html">cisco.catalystcenter.swim_workflow_manager module -- Module to manage SWIM (Software Image Management) operations in Cisco Catalyst Center</a></li>
+<li class="toctree-l4"><a class="reference internal" href="switch_refresh_non_fabric_playbook_config_generator_module.html">cisco.catalystcenter.switch_refresh_non_fabric_playbook_config_generator module -- Generate a ready-to-run deploy config for a non-fabric switch refresh.</a></li>
+<li class="toctree-l4"><a class="reference internal" href="switch_refresh_non_fabric_workflow_manager_module.html">cisco.catalystcenter.switch_refresh_non_fabric_workflow_manager module -- Deploy a non-fabric switch refresh onto the replacement switch.</a></li>
 <li class="toctree-l4"><a class="reference internal" href="switches_configs_deployed_layer2_count_info_module.html">cisco.catalystcenter.switches_configs_deployed_layer2_count_info module -- Information module for Switches Configs Deployed Layer2 Count</a></li>
 <li class="toctree-l4"><a class="reference internal" href="switches_configs_deployed_layer2_info_module.html">cisco.catalystcenter.switches_configs_deployed_layer2_info module -- Information module for Switches Configs Deployed Layer2</a></li>
 <li class="toctree-l4"><a class="reference internal" href="switches_configs_deployed_layer3_count_info_module.html">cisco.catalystcenter.switches_configs_deployed_layer3_count_info module -- Information module for Switches Configs Deployed Layer3 Count</a></li>
@@ -1653,7 +1655,7 @@
 <h1>cisco.catalystcenter.network_devices_info_workflow_manager module -- Gather facts about network devices from Cisco Catalyst Center (facts/info module) using flexible filters.<a class="headerlink" href="#cisco-catalystcenter-network-devices-info-workflow-manager-module-gather-facts-about-network-devices-from-cisco-catalyst-center-facts-info-module-using-flexible-filters" title="Permalink to this heading"></a></h1>
 <div class="admonition note">
 <p class="admonition-title">Note</p>
-<p>This module is part of the <a class="reference external" href="https://galaxy.ansible.com/cisco/catalystcenter">cisco.catalystcenter collection</a> (version 2.14.0).</p>
+<p>This module is part of the <a class="reference external" href="https://galaxy.ansible.com/cisco/catalystcenter">cisco.catalystcenter collection</a> (version 2.15.0).</p>
 <p>To install it, use: <code class="code docutils literal notranslate"><span class="pre">ansible-galaxy</span> <span class="pre">collection</span> <span class="pre">install</span> <span class="pre">cisco.catalystcenter</span></code>.
 You need further requirements to be able to use this module,
 see <a class="reference internal" href="#ansible-collections-cisco-catalystcenter-network-devices-info-workflow-manager-module-requirements"><span class="std std-ref">Requirements</span></a> for details.</p>
@@ -1662,16 +1664,16 @@ see <a class="reference internal" href="#ansible-collections-cisco-catalystcente
 <p class="ansible-version-added">New in cisco.catalystcenter 2.3.0</p>
 <nav class="contents local" id="contents">
 <ul class="simple">
-<li><p><a class="reference internal" href="#synopsis" id="id175">Synopsis</a></p></li>
-<li><p><a class="reference internal" href="#requirements" id="id176">Requirements</a></p></li>
-<li><p><a class="reference internal" href="#parameters" id="id177">Parameters</a></p></li>
-<li><p><a class="reference internal" href="#notes" id="id178">Notes</a></p></li>
-<li><p><a class="reference internal" href="#examples" id="id179">Examples</a></p></li>
-<li><p><a class="reference internal" href="#return-values" id="id180">Return Values</a></p></li>
+<li><p><a class="reference internal" href="#synopsis" id="id173">Synopsis</a></p></li>
+<li><p><a class="reference internal" href="#requirements" id="id174">Requirements</a></p></li>
+<li><p><a class="reference internal" href="#parameters" id="id175">Parameters</a></p></li>
+<li><p><a class="reference internal" href="#notes" id="id176">Notes</a></p></li>
+<li><p><a class="reference internal" href="#examples" id="id177">Examples</a></p></li>
+<li><p><a class="reference internal" href="#return-values" id="id178">Return Values</a></p></li>
 </ul>
 </nav>
 <section id="synopsis">
-<h2><a class="toc-backref" href="#id175" role="doc-backlink">Synopsis</a><a class="headerlink" href="#synopsis" title="Permalink to this heading"></a></h2>
+<h2><a class="toc-backref" href="#id173" role="doc-backlink">Synopsis</a><a class="headerlink" href="#synopsis" title="Permalink to this heading"></a></h2>
 <ul class="simple">
 <li><p>Gathers detailed facts (information) about network devices managed by Cisco Catalyst Center using flexible user-defined filters.</p></li>
 <li><p>Supports filtering by management IP, MAC address, hostname, serial number, software type, software version, role, device type, family, and site hierarchy.</p></li>
@@ -1680,11 +1682,13 @@ see <a class="reference internal" href="#ansible-collections-cisco-catalystcente
 <li><p>Supports output to a file using the <code class="docutils literal notranslate"><span class="pre">output_file_info</span></code> option. Output can be JSON or YAML, with user-defined file path, file mode (overwrite or append), and optional timestamp.</p></li>
 <li><p>If <code class="docutils literal notranslate"><span class="pre">output_file_info</span></code> is provided, results are written to the file; otherwise, results are returned in the Ansible output.</p></li>
 <li><p>Returns structured results for each requested information type, or an empty list if no devices match the filters after all retries.</p></li>
+<li><p>By default, success reports information retrieval even when device collection is incomplete.</p></li>
+<li><p>Supply <code class="docutils literal notranslate"><span class="pre">collectionStatus</span></code>, <code class="docutils literal notranslate"><span class="pre">managementState</span></code>, or both to require matching states before gathering completes.</p></li>
 <li><p>This module is tagged as a facts/info module and is safe to use in check mode.</p></li>
 </ul>
 </section>
 <section id="requirements">
-<span id="ansible-collections-cisco-catalystcenter-network-devices-info-workflow-manager-module-requirements"></span><h2><a class="toc-backref" href="#id176" role="doc-backlink">Requirements</a><a class="headerlink" href="#requirements" title="Permalink to this heading"></a></h2>
+<span id="ansible-collections-cisco-catalystcenter-network-devices-info-workflow-manager-module-requirements"></span><h2><a class="toc-backref" href="#id174" role="doc-backlink">Requirements</a><a class="headerlink" href="#requirements" title="Permalink to this heading"></a></h2>
 <p>The below requirements are needed on the host that executes this module.</p>
 <ul class="simple">
 <li><p>catalystcentersdk &gt;= 3.2.3.0.0</p></li>
@@ -1692,7 +1696,7 @@ see <a class="reference internal" href="#ansible-collections-cisco-catalystcente
 </ul>
 </section>
 <section id="parameters">
-<h2><a class="toc-backref" href="#id177" role="doc-backlink">Parameters</a><a class="headerlink" href="#parameters" title="Permalink to this heading"></a></h2>
+<h2><a class="toc-backref" href="#id175" role="doc-backlink">Parameters</a><a class="headerlink" href="#parameters" title="Permalink to this heading"></a></h2>
 <table class="ansible-option-table docutils align-default" style="width: 100%">
 <thead>
 <tr class="row-odd"><th class="head"><p>Parameter</p></th>
@@ -1875,6 +1879,15 @@ see <a class="reference internal" href="#ansible-collections-cisco-catalystcente
 </div></td>
 </tr>
 <tr class="row-odd"><td><div class="ansible-option-indent"></div><div class="ansible-option-indent"></div><div class="ansible-option-cell">
+<div class="ansibleOptionAnchor" id="parameter-config/network_devices/collectionStatus"></div><p class="ansible-option-title" id="ansible-collections-cisco-catalystcenter-network-devices-info-workflow-manager-module-parameter-config-network-devices-collectionstatus"><strong>collectionStatus</strong></p>
+<a class="ansibleOptionLink" href="#parameter-config/network_devices/collectionStatus" title="Permalink to this option"></a><p class="ansible-option-type-line"><span class="ansible-option-type">string</span></p>
+</div></td>
+<td><div class="ansible-option-indent-desc"></div><div class="ansible-option-indent-desc"></div><div class="ansible-option-cell"><p>Optional expected collection status, such as <code class="docutils literal notranslate"><span class="pre">Managed</span></code>.</p>
+<p>Enables readiness polling for every selected device. Comparison ignores case and surrounding whitespace.</p>
+<p>Only supplied readiness fields are checked; omitted fields do not enable readiness validation.</p>
+</div></td>
+</tr>
+<tr class="row-even"><td><div class="ansible-option-indent"></div><div class="ansible-option-indent"></div><div class="ansible-option-cell">
 <div class="ansibleOptionAnchor" id="parameter-config/network_devices/device_family"></div><p class="ansible-option-title" id="ansible-collections-cisco-catalystcenter-network-devices-info-workflow-manager-module-parameter-config-network-devices-device-family"><strong>device_family</strong></p>
 <a class="ansibleOptionLink" href="#parameter-config/network_devices/device_family" title="Permalink to this option"></a><p class="ansible-option-type-line"><span class="ansible-option-type">string</span></p>
 </div></td>
@@ -1890,7 +1903,7 @@ see <a class="reference internal" href="#ansible-collections-cisco-catalystcente
 </ul>
 </div></td>
 </tr>
-<tr class="row-even"><td><div class="ansible-option-indent"></div><div class="ansible-option-indent"></div><div class="ansible-option-cell">
+<tr class="row-odd"><td><div class="ansible-option-indent"></div><div class="ansible-option-indent"></div><div class="ansible-option-cell">
 <div class="ansibleOptionAnchor" id="parameter-config/network_devices/device_identifier"></div><p class="ansible-option-title" id="ansible-collections-cisco-catalystcenter-network-devices-info-workflow-manager-module-parameter-config-network-devices-device-identifier"><strong>device_identifier</strong></p>
 <a class="ansibleOptionLink" href="#parameter-config/network_devices/device_identifier" title="Permalink to this option"></a><p class="ansible-option-type-line"><span class="ansible-option-type">list</span> / <span class="ansible-option-elements">elements=dictionary</span></p>
 </div></td>
@@ -1902,7 +1915,7 @@ see <a class="reference internal" href="#ansible-collections-cisco-catalystcente
 <p>Use separate device_identifier entries when targeting different devices with different identification methods.</p>
 </div></td>
 </tr>
-<tr class="row-odd"><td><div class="ansible-option-indent"></div><div class="ansible-option-indent"></div><div class="ansible-option-indent"></div><div class="ansible-option-cell">
+<tr class="row-even"><td><div class="ansible-option-indent"></div><div class="ansible-option-indent"></div><div class="ansible-option-indent"></div><div class="ansible-option-cell">
 <div class="ansibleOptionAnchor" id="parameter-config/network_devices/device_identifier/hostname"></div><p class="ansible-option-title" id="ansible-collections-cisco-catalystcenter-network-devices-info-workflow-manager-module-parameter-config-network-devices-device-identifier-hostname"><strong>hostname</strong></p>
 <a class="ansibleOptionLink" href="#parameter-config/network_devices/device_identifier/hostname" title="Permalink to this option"></a><p class="ansible-option-type-line"><span class="ansible-option-type">list</span> / <span class="ansible-option-elements">elements=string</span></p>
 </div></td>
@@ -1912,7 +1925,7 @@ see <a class="reference internal" href="#ansible-collections-cisco-catalystcente
 <p>Hostnames are case-sensitive and must match the exact device hostname configuration.</p>
 </div></td>
 </tr>
-<tr class="row-even"><td><div class="ansible-option-indent"></div><div class="ansible-option-indent"></div><div class="ansible-option-indent"></div><div class="ansible-option-cell">
+<tr class="row-odd"><td><div class="ansible-option-indent"></div><div class="ansible-option-indent"></div><div class="ansible-option-indent"></div><div class="ansible-option-cell">
 <div class="ansibleOptionAnchor" id="parameter-config/network_devices/device_identifier/ip_address"></div><p class="ansible-option-title" id="ansible-collections-cisco-catalystcenter-network-devices-info-workflow-manager-module-parameter-config-network-devices-device-identifier-ip-address"><strong>ip_address</strong></p>
 <a class="ansibleOptionLink" href="#parameter-config/network_devices/device_identifier/ip_address" title="Permalink to this option"></a><p class="ansible-option-type-line"><span class="ansible-option-type">list</span> / <span class="ansible-option-elements">elements=string</span></p>
 </div></td>
@@ -1922,7 +1935,7 @@ see <a class="reference internal" href="#ansible-collections-cisco-catalystcente
 <p>IP addresses must be valid IPv4 addresses in dotted decimal notation.</p>
 </div></td>
 </tr>
-<tr class="row-odd"><td><div class="ansible-option-indent"></div><div class="ansible-option-indent"></div><div class="ansible-option-indent"></div><div class="ansible-option-cell">
+<tr class="row-even"><td><div class="ansible-option-indent"></div><div class="ansible-option-indent"></div><div class="ansible-option-indent"></div><div class="ansible-option-cell">
 <div class="ansibleOptionAnchor" id="parameter-config/network_devices/device_identifier/mac_address"></div><p class="ansible-option-title" id="ansible-collections-cisco-catalystcenter-network-devices-info-workflow-manager-module-parameter-config-network-devices-device-identifier-mac-address"><strong>mac_address</strong></p>
 <a class="ansibleOptionLink" href="#parameter-config/network_devices/device_identifier/mac_address" title="Permalink to this option"></a><p class="ansible-option-type-line"><span class="ansible-option-type">list</span> / <span class="ansible-option-elements">elements=string</span></p>
 </div></td>
@@ -1932,7 +1945,7 @@ see <a class="reference internal" href="#ansible-collections-cisco-catalystcente
 <p>MAC addresses should be in standard format (e.g., &quot;aa:bb:cc:dd:ee:ff&quot;).</p>
 </div></td>
 </tr>
-<tr class="row-even"><td><div class="ansible-option-indent"></div><div class="ansible-option-indent"></div><div class="ansible-option-indent"></div><div class="ansible-option-cell">
+<tr class="row-odd"><td><div class="ansible-option-indent"></div><div class="ansible-option-indent"></div><div class="ansible-option-indent"></div><div class="ansible-option-cell">
 <div class="ansibleOptionAnchor" id="parameter-config/network_devices/device_identifier/serial_number"></div><p class="ansible-option-title" id="ansible-collections-cisco-catalystcenter-network-devices-info-workflow-manager-module-parameter-config-network-devices-device-identifier-serial-number"><strong>serial_number</strong></p>
 <a class="ansibleOptionLink" href="#parameter-config/network_devices/device_identifier/serial_number" title="Permalink to this option"></a><p class="ansible-option-type-line"><span class="ansible-option-type">list</span> / <span class="ansible-option-elements">elements=string</span></p>
 </div></td>
@@ -1942,7 +1955,7 @@ see <a class="reference internal" href="#ansible-collections-cisco-catalystcente
 <p>Serial numbers are case-sensitive and must match the format used by the device manufacturer.</p>
 </div></td>
 </tr>
-<tr class="row-odd"><td><div class="ansible-option-indent"></div><div class="ansible-option-indent"></div><div class="ansible-option-cell">
+<tr class="row-even"><td><div class="ansible-option-indent"></div><div class="ansible-option-indent"></div><div class="ansible-option-cell">
 <div class="ansibleOptionAnchor" id="parameter-config/network_devices/device_role"></div><p class="ansible-option-title" id="ansible-collections-cisco-catalystcenter-network-devices-info-workflow-manager-module-parameter-config-network-devices-device-role"><strong>device_role</strong></p>
 <a class="ansibleOptionLink" href="#parameter-config/network_devices/device_role" title="Permalink to this option"></a><p class="ansible-option-type-line"><span class="ansible-option-type">string</span></p>
 </div></td>
@@ -1959,7 +1972,7 @@ see <a class="reference internal" href="#ansible-collections-cisco-catalystcente
 </ul>
 </div></td>
 </tr>
-<tr class="row-even"><td><div class="ansible-option-indent"></div><div class="ansible-option-indent"></div><div class="ansible-option-cell">
+<tr class="row-odd"><td><div class="ansible-option-indent"></div><div class="ansible-option-indent"></div><div class="ansible-option-cell">
 <div class="ansibleOptionAnchor" id="parameter-config/network_devices/device_type"></div><p class="ansible-option-title" id="ansible-collections-cisco-catalystcenter-network-devices-info-workflow-manager-module-parameter-config-network-devices-device-type"><strong>device_type</strong></p>
 <a class="ansibleOptionLink" href="#parameter-config/network_devices/device_type" title="Permalink to this option"></a><p class="ansible-option-type-line"><span class="ansible-option-type">string</span></p>
 </div></td>
@@ -1980,7 +1993,7 @@ see <a class="reference internal" href="#ansible-collections-cisco-catalystcente
 </ul>
 </div></td>
 </tr>
-<tr class="row-odd"><td><div class="ansible-option-indent"></div><div class="ansible-option-indent"></div><div class="ansible-option-cell">
+<tr class="row-even"><td><div class="ansible-option-indent"></div><div class="ansible-option-indent"></div><div class="ansible-option-cell">
 <div class="ansibleOptionAnchor" id="parameter-config/network_devices/interval"></div><p class="ansible-option-title" id="ansible-collections-cisco-catalystcenter-network-devices-info-workflow-manager-module-parameter-config-network-devices-interval"><strong>interval</strong></p>
 <a class="ansibleOptionLink" href="#parameter-config/network_devices/interval" title="Permalink to this option"></a><p class="ansible-option-type-line"><span class="ansible-option-type">integer</span></p>
 </div></td>
@@ -1991,6 +2004,14 @@ see <a class="reference internal" href="#ansible-collections-cisco-catalystcente
 <p>Longer intervals help reduce API load on Cisco Catalyst Center during retry operations.</p>
 <p>Should be balanced with timeout settings to avoid excessively long operation times.</p>
 <p class="ansible-option-line"><span class="ansible-option-default-bold">Default:</span> <a href="#id73"><span class="problematic" id="id74">:ansible-option-default:`10`</span></a></p>
+</div></td>
+</tr>
+<tr class="row-odd"><td><div class="ansible-option-indent"></div><div class="ansible-option-indent"></div><div class="ansible-option-cell">
+<div class="ansibleOptionAnchor" id="parameter-config/network_devices/managementState"></div><p class="ansible-option-title" id="ansible-collections-cisco-catalystcenter-network-devices-info-workflow-manager-module-parameter-config-network-devices-managementstate"><strong>managementState</strong></p>
+<a class="ansibleOptionLink" href="#parameter-config/network_devices/managementState" title="Permalink to this option"></a><p class="ansible-option-type-line"><span class="ansible-option-type">string</span></p>
+</div></td>
+<td><div class="ansible-option-indent-desc"></div><div class="ansible-option-indent-desc"></div><div class="ansible-option-cell"><p>Optional expected management state, such as <code class="docutils literal notranslate"><span class="pre">Managed</span></code>.</p>
+<p>Enables readiness polling for every selected device. Comparison ignores case and surrounding whitespace.</p>
 </div></td>
 </tr>
 <tr class="row-even"><td><div class="ansible-option-indent"></div><div class="ansible-option-indent"></div><div class="ansible-option-cell">
@@ -2135,13 +2156,15 @@ see <a class="reference internal" href="#ansible-collections-cisco-catalystcente
 <div class="ansibleOptionAnchor" id="parameter-config/network_devices/timeout"></div><p class="ansible-option-title" id="ansible-collections-cisco-catalystcenter-network-devices-info-workflow-manager-module-parameter-config-network-devices-timeout"><strong>timeout</strong></p>
 <a class="ansibleOptionLink" href="#parameter-config/network_devices/timeout" title="Permalink to this option"></a><p class="ansible-option-type-line"><span class="ansible-option-type">integer</span></p>
 </div></td>
-<td><div class="ansible-option-indent-desc"></div><div class="ansible-option-indent-desc"></div><div class="ansible-option-cell"><p>Maximum time in seconds to wait for device information retrieval operations to complete.</p>
+<td><div class="ansible-option-indent-desc"></div><div class="ansible-option-indent-desc"></div><div class="ansible-option-cell"><p>When <code class="docutils literal notranslate"><span class="pre">collectionStatus</span></code> or <code class="docutils literal notranslate"><span class="pre">managementState</span></code> is supplied, the readiness timeout in seconds, defaulting to 1200.</p>
+<p>Readiness checks poll every 10 seconds and fail with device IPs and mismatched fields on timeout.</p>
+<p>Without readiness fields, the existing lookup timeout defaults to 120 seconds.</p>
+<p>Maximum time in seconds to wait for device information retrieval operations to complete.</p>
 <p>Applied to each individual device lookup operation during the filtering process.</p>
 <p>If device information retrieval fails within this timeout period, the operation will retry based on the 'retries' parameter.</p>
 <p>Longer timeouts may be needed for environments with slower network connectivity or larger device inventories.</p>
 <p>If timeout is greater than (retries * interval), the operation will continue retrying until the timeout period ends.</p>
 <p>Total operation time is bounded by the timeout value regardless of retry configuration.</p>
-<p class="ansible-option-line"><span class="ansible-option-default-bold">Default:</span> <a href="#id133"><span class="problematic" id="id134">:ansible-option-default:`120`</span></a></p>
 </div></td>
 </tr>
 <tr class="row-odd"><td><div class="ansible-option-cell">
@@ -2151,8 +2174,8 @@ see <a class="reference internal" href="#ansible-collections-cisco-catalystcente
 <td><div class="ansible-option-cell"><p>Set to True to verify the Cisco Catalyst Center after applying the playbook config.</p>
 <p class="ansible-option-line"><span class="ansible-option-choices">Choices:</span></p>
 <ul class="simple">
-<li><p><a href="#id135"><span class="problematic" id="id136">:ansible-option-choices-entry-default:`false`</span></a> <span class="ansible-option-choices-default-mark">← (default)</span></p></li>
-<li><p><a href="#id137"><span class="problematic" id="id138">:ansible-option-choices-entry:`true`</span></a></p></li>
+<li><p><a href="#id133"><span class="problematic" id="id134">:ansible-option-choices-entry-default:`false`</span></a> <span class="ansible-option-choices-default-mark">← (default)</span></p></li>
+<li><p><a href="#id135"><span class="problematic" id="id136">:ansible-option-choices-entry:`true`</span></a></p></li>
 </ul>
 </div></td>
 </tr>
@@ -2163,7 +2186,7 @@ see <a class="reference internal" href="#ansible-collections-cisco-catalystcente
 <td><div class="ansible-option-cell"><p>The desired state of the configuration after module execution.</p>
 <p class="ansible-option-line"><span class="ansible-option-choices">Choices:</span></p>
 <ul class="simple">
-<li><p><a href="#id139"><span class="problematic" id="id140">:ansible-option-choices-entry-default:`&quot;gathered&quot;`</span></a> <span class="ansible-option-choices-default-mark">← (default)</span></p></li>
+<li><p><a href="#id137"><span class="problematic" id="id138">:ansible-option-choices-entry-default:`&quot;gathered&quot;`</span></a> <span class="ansible-option-choices-default-mark">← (default)</span></p></li>
 </ul>
 </div></td>
 </tr>
@@ -2174,8 +2197,8 @@ see <a class="reference internal" href="#ansible-collections-cisco-catalystcente
 <td><div class="ansible-option-cell"><p>Flag for Cisco Catalyst Center SDK to enable the validation of request bodies against a JSON schema.</p>
 <p class="ansible-option-line"><span class="ansible-option-choices">Choices:</span></p>
 <ul class="simple">
-<li><p><a href="#id141"><span class="problematic" id="id142">:ansible-option-choices-entry:`false`</span></a></p></li>
-<li><p><a href="#id143"><span class="problematic" id="id144">:ansible-option-choices-entry-default:`true`</span></a> <span class="ansible-option-choices-default-mark">← (default)</span></p></li>
+<li><p><a href="#id139"><span class="problematic" id="id140">:ansible-option-choices-entry:`false`</span></a></p></li>
+<li><p><a href="#id141"><span class="problematic" id="id142">:ansible-option-choices-entry-default:`true`</span></a> <span class="ansible-option-choices-default-mark">← (default)</span></p></li>
 </ul>
 </div></td>
 </tr>
@@ -2183,7 +2206,7 @@ see <a class="reference internal" href="#ansible-collections-cisco-catalystcente
 </table>
 </section>
 <section id="notes">
-<h2><a class="toc-backref" href="#id178" role="doc-backlink">Notes</a><a class="headerlink" href="#notes" title="Permalink to this heading"></a></h2>
+<h2><a class="toc-backref" href="#id176" role="doc-backlink">Notes</a><a class="headerlink" href="#notes" title="Permalink to this heading"></a></h2>
 <div class="admonition note">
 <p class="admonition-title">Note</p>
 <ul class="simple">
@@ -2199,7 +2222,7 @@ see <a class="reference internal" href="#ansible-collections-cisco-catalystcente
 </div>
 </section>
 <section id="examples">
-<h2><a class="toc-backref" href="#id179" role="doc-backlink">Examples</a><a class="headerlink" href="#examples" title="Permalink to this heading"></a></h2>
+<h2><a class="toc-backref" href="#id177" role="doc-backlink">Examples</a><a class="headerlink" href="#examples" title="Permalink to this heading"></a></h2>
 <div class="highlight-yaml+jinja notranslate"><div class="highlight"><pre><span></span><span class="c1"># 1 Example Playbook to gather specific network device information from Cisco Catalyst Center</span>
 <span class="nn">---</span>
 <span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">Get Specific Network devices information on Cisco Catalyst Center</span>
@@ -2309,8 +2332,8 @@ see <a class="reference internal" href="#ansible-collections-cisco-catalystcente
 </div>
 </section>
 <section id="return-values">
-<h2><a class="toc-backref" href="#id180" role="doc-backlink">Return Values</a><a class="headerlink" href="#return-values" title="Permalink to this heading"></a></h2>
-<p>Common return values are documented <a class="reference external" href="https://docs.ansible.com/projects/ansible/latest/reference_appendices/common_return_values.html#common-return-values" title="(in Ansible v14)"><span class="xref std std-ref">here</span></a>, the following are the fields unique to this module:</p>
+<h2><a class="toc-backref" href="#id178" role="doc-backlink">Return Values</a><a class="headerlink" href="#return-values" title="Permalink to this heading"></a></h2>
+<p>Common return values are documented <a class="reference external" href="https://docs.ansible.com/projects/ansible/latest/reference_appendices/common_return_values.html#common-return-values" title="(in Ansible vdevel)"><span class="xref std std-ref">here</span></a>, the following are the fields unique to this module:</p>
 <table class="ansible-option-table docutils align-default" style="width: 100%">
 <thead>
 <tr class="row-odd"><th class="head"><p>Key</p></th>
@@ -2324,7 +2347,7 @@ see <a class="reference internal" href="#ansible-collections-cisco-catalystcente
 </div></td>
 <td><div class="ansible-option-cell"><p>Details of the response containing information about a connected neighbor device.</p>
 <p class="ansible-option-line"><span class="ansible-option-returned-bold">Returned:</span> always</p>
-<p class="ansible-option-line ansible-option-sample"><span class="ansible-option-sample-bold">Sample:</span> <a href="#id145"><span class="problematic" id="id146">:ansible-rv-sample-value:`{&quot;response&quot;: {&quot;capabilities&quot;: [&quot;IGMP\_CONDITIONAL\_FILTERING&quot;, &quot;ROUTER&quot;, &quot;SWITCH&quot;], &quot;neighborDevice&quot;: &quot;DC-T-9300&quot;, &quot;neighborPort&quot;: &quot;TenGigabitEthernet1/1/8&quot;}, &quot;version&quot;: &quot;string&quot;}`</span></a></p>
+<p class="ansible-option-line ansible-option-sample"><span class="ansible-option-sample-bold">Sample:</span> <a href="#id143"><span class="problematic" id="id144">:ansible-rv-sample-value:`{&quot;response&quot;: {&quot;capabilities&quot;: [&quot;IGMP\_CONDITIONAL\_FILTERING&quot;, &quot;ROUTER&quot;, &quot;SWITCH&quot;], &quot;neighborDevice&quot;: &quot;DC-T-9300&quot;, &quot;neighborPort&quot;: &quot;TenGigabitEthernet1/1/8&quot;}, &quot;version&quot;: &quot;string&quot;}`</span></a></p>
 </div></td>
 </tr>
 <tr class="row-odd"><td><div class="ansible-option-cell">
@@ -2333,7 +2356,7 @@ see <a class="reference internal" href="#ansible-collections-cisco-catalystcente
 </div></td>
 <td><div class="ansible-option-cell"><p>Details of the response containing the device configuration as a string.</p>
 <p class="ansible-option-line"><span class="ansible-option-returned-bold">Returned:</span> always</p>
-<p class="ansible-option-line ansible-option-sample"><span class="ansible-option-sample-bold">Sample:</span> <a href="#id147"><span class="problematic" id="id148">:ansible-rv-sample-value:`{&quot;response&quot;: &quot;Building Configuration Operation Successful&quot;, &quot;version&quot;: &quot;string&quot;}`</span></a></p>
+<p class="ansible-option-line ansible-option-sample"><span class="ansible-option-sample-bold">Sample:</span> <a href="#id145"><span class="problematic" id="id146">:ansible-rv-sample-value:`{&quot;response&quot;: &quot;Building Configuration Operation Successful&quot;, &quot;version&quot;: &quot;string&quot;}`</span></a></p>
 </div></td>
 </tr>
 <tr class="row-even"><td><div class="ansible-option-cell">
@@ -2343,7 +2366,7 @@ see <a class="reference internal" href="#ansible-collections-cisco-catalystcente
 <td><div class="ansible-option-cell"><p>Device information for network devices, including family, type, software version, serial number, and more.</p>
 <p>Returned for each device matching the query.</p>
 <p class="ansible-option-line"><span class="ansible-option-returned-bold">Returned:</span> always</p>
-<p class="ansible-option-line ansible-option-sample"><span class="ansible-option-sample-bold">Sample:</span> <a href="#id149"><span class="problematic" id="id150">:ansible-rv-sample-value:`{&quot;response&quot;: [{&quot;apEthernetMacAddress&quot;: null, &quot;apManagerInterfaceIp&quot;: &quot;&quot;, &quot;associatedWlcIp&quot;: &quot;&quot;, &quot;bootDateTime&quot;: &quot;2025-04-23 04:36:19&quot;, &quot;collectionInterval&quot;: &quot;Global Default&quot;, &quot;collectionStatus&quot;: &quot;Managed&quot;, &quot;description&quot;: &quot;Cisco IOS Software [Amsterdam], Catalyst L3 Switch Software (CAT9K\_IOSXE), Version 17.2.1, RELEASE SOFTWARE (fc4) Technical Support: http://www.cisco.com/techsupport Copyright (c) 1986-2020 by Cisco Systems, Inc. Compiled Thu 26-Mar-20 03:29 by mcpre netconf enabled&quot;, &quot;deviceSupportLevel&quot;: &quot;Supported&quot;, &quot;dnsResolvedManagementAddress&quot;: &quot;204.1.2.3&quot;, &quot;errorCode&quot;: null, &quot;errorDescription&quot;: null, &quot;family&quot;: &quot;Switches and Hubs&quot;, &quot;hostname&quot;: &quot;test123&quot;, &quot;id&quot;: &quot;e62e6405-13e4-4f1b-ae1c-580a28a96a88&quot;, &quot;instanceTenantId&quot;: &quot;66e48af26fe687300375675e&quot;, &quot;instanceUuid&quot;: &quot;e62e6405-13e4-4f1b-ae1c-580a28a96a88&quot;, &quot;interfaceCount&quot;: &quot;0&quot;, &quot;inventoryStatusDetail&quot;: &quot;\&lt;status\&gt;\&lt;general code=\\&quot;SUCCESS\\&quot;/\&gt;\&lt;/status\&gt;&quot;, &quot;lastDeviceResyncStartTime&quot;: &quot;2025-06-26 00:11:45&quot;, &quot;lastManagedResyncReasons&quot;: &quot;Periodic&quot;, &quot;lastUpdateTime&quot;: 1750896739913, &quot;lastUpdated&quot;: &quot;2025-06-26 00:12:19&quot;, &quot;lineCardCount&quot;: &quot;0&quot;, &quot;lineCardId&quot;: &quot;&quot;, &quot;location&quot;: null, &quot;locationName&quot;: null, &quot;macAddress&quot;: &quot;0c:75:bd:42:db:80&quot;, &quot;managedAtleastOnce&quot;: false, &quot;managementIpAddress&quot;: &quot;204.1.2.3&quot;, &quot;managementState&quot;: &quot;Managed&quot;, &quot;memorySize&quot;: &quot;NA&quot;, &quot;pendingSyncRequestsCount&quot;: &quot;0&quot;, &quot;platformId&quot;: &quot;C9300-48UXM&quot;, &quot;reachabilityFailureReason&quot;: &quot;&quot;, &quot;reachabilityStatus&quot;: &quot;Reachable&quot;, &quot;reasonsForDeviceResync&quot;: &quot;Periodic&quot;, &quot;reasonsForPendingSyncRequests&quot;: &quot;&quot;, &quot;role&quot;: &quot;ACCESS&quot;, &quot;roleSource&quot;: &quot;MANUAL&quot;, &quot;serialNumber&quot;: &quot;FJC2335S09F&quot;, &quot;series&quot;: &quot;Cisco Catalyst 9300 Series Switches&quot;, &quot;snmpContact&quot;: &quot;&quot;, &quot;snmpLocation&quot;: &quot;&quot;, &quot;softwareType&quot;: &quot;IOS-XE&quot;, &quot;softwareVersion&quot;: &quot;17.2.1&quot;, &quot;syncRequestedByApp&quot;: &quot;&quot;, &quot;tagCount&quot;: &quot;0&quot;, &quot;tunnelUdpPort&quot;: null, &quot;type&quot;: &quot;Cisco Catalyst 9300 Switch&quot;, &quot;upTime&quot;: &quot;63 days, 19:36:43.08&quot;, &quot;uptimeSeconds&quot;: 5528803, &quot;vendor&quot;: &quot;Cisco&quot;, &quot;waasDeviceMode&quot;: null}], &quot;version&quot;: &quot;string&quot;}`</span></a></p>
+<p class="ansible-option-line ansible-option-sample"><span class="ansible-option-sample-bold">Sample:</span> <a href="#id147"><span class="problematic" id="id148">:ansible-rv-sample-value:`{&quot;response&quot;: [{&quot;apEthernetMacAddress&quot;: null, &quot;apManagerInterfaceIp&quot;: &quot;&quot;, &quot;associatedWlcIp&quot;: &quot;&quot;, &quot;bootDateTime&quot;: &quot;2025-04-23 04:36:19&quot;, &quot;collectionInterval&quot;: &quot;Global Default&quot;, &quot;collectionStatus&quot;: &quot;Managed&quot;, &quot;description&quot;: &quot;Cisco IOS Software [Amsterdam], Catalyst L3 Switch Software (CAT9K\_IOSXE), Version 17.2.1, RELEASE SOFTWARE (fc4) Technical Support: http://www.cisco.com/techsupport Copyright (c) 1986-2020 by Cisco Systems, Inc. Compiled Thu 26-Mar-20 03:29 by mcpre netconf enabled&quot;, &quot;deviceSupportLevel&quot;: &quot;Supported&quot;, &quot;dnsResolvedManagementAddress&quot;: &quot;204.1.2.3&quot;, &quot;errorCode&quot;: null, &quot;errorDescription&quot;: null, &quot;family&quot;: &quot;Switches and Hubs&quot;, &quot;hostname&quot;: &quot;test123&quot;, &quot;id&quot;: &quot;e62e6405-13e4-4f1b-ae1c-580a28a96a88&quot;, &quot;instanceTenantId&quot;: &quot;66e48af26fe687300375675e&quot;, &quot;instanceUuid&quot;: &quot;e62e6405-13e4-4f1b-ae1c-580a28a96a88&quot;, &quot;interfaceCount&quot;: &quot;0&quot;, &quot;inventoryStatusDetail&quot;: &quot;\&lt;status\&gt;\&lt;general code=\\&quot;SUCCESS\\&quot;/\&gt;\&lt;/status\&gt;&quot;, &quot;lastDeviceResyncStartTime&quot;: &quot;2025-06-26 00:11:45&quot;, &quot;lastManagedResyncReasons&quot;: &quot;Periodic&quot;, &quot;lastUpdateTime&quot;: 1750896739913, &quot;lastUpdated&quot;: &quot;2025-06-26 00:12:19&quot;, &quot;lineCardCount&quot;: &quot;0&quot;, &quot;lineCardId&quot;: &quot;&quot;, &quot;location&quot;: null, &quot;locationName&quot;: null, &quot;macAddress&quot;: &quot;0c:75:bd:42:db:80&quot;, &quot;managedAtleastOnce&quot;: false, &quot;managementIpAddress&quot;: &quot;204.1.2.3&quot;, &quot;managementState&quot;: &quot;Managed&quot;, &quot;memorySize&quot;: &quot;NA&quot;, &quot;pendingSyncRequestsCount&quot;: &quot;0&quot;, &quot;platformId&quot;: &quot;C9300-48UXM&quot;, &quot;reachabilityFailureReason&quot;: &quot;&quot;, &quot;reachabilityStatus&quot;: &quot;Reachable&quot;, &quot;reasonsForDeviceResync&quot;: &quot;Periodic&quot;, &quot;reasonsForPendingSyncRequests&quot;: &quot;&quot;, &quot;role&quot;: &quot;ACCESS&quot;, &quot;roleSource&quot;: &quot;MANUAL&quot;, &quot;serialNumber&quot;: &quot;FJC2335S09F&quot;, &quot;series&quot;: &quot;Cisco Catalyst 9300 Series Switches&quot;, &quot;snmpContact&quot;: &quot;&quot;, &quot;snmpLocation&quot;: &quot;&quot;, &quot;softwareType&quot;: &quot;IOS-XE&quot;, &quot;softwareVersion&quot;: &quot;17.2.1&quot;, &quot;syncRequestedByApp&quot;: &quot;&quot;, &quot;tagCount&quot;: &quot;0&quot;, &quot;tunnelUdpPort&quot;: null, &quot;type&quot;: &quot;Cisco Catalyst 9300 Switch&quot;, &quot;upTime&quot;: &quot;63 days, 19:36:43.08&quot;, &quot;uptimeSeconds&quot;: 5528803, &quot;vendor&quot;: &quot;Cisco&quot;, &quot;waasDeviceMode&quot;: null}], &quot;version&quot;: &quot;string&quot;}`</span></a></p>
 </div></td>
 </tr>
 <tr class="row-odd"><td><div class="ansible-option-cell">
@@ -2352,7 +2375,7 @@ see <a class="reference internal" href="#ansible-collections-cisco-catalystcente
 </div></td>
 <td><div class="ansible-option-cell"><p>Details of the response containing VLAN information for device interfaces.</p>
 <p class="ansible-option-line"><span class="ansible-option-returned-bold">Returned:</span> always</p>
-<p class="ansible-option-line ansible-option-sample"><span class="ansible-option-sample-bold">Sample:</span> <a href="#id151"><span class="problematic" id="id152">:ansible-rv-sample-value:`{&quot;response&quot;: [{&quot;interfaceName&quot;: &quot;GigabitEthernet0/1&quot;, &quot;ipAddress&quot;: &quot;192.168.10.25&quot;, &quot;mask&quot;: 24, &quot;networkAddress&quot;: &quot;192.168.10.0&quot;, &quot;numberOfIPs&quot;: 254, &quot;prefix&quot;: &quot;192.168.10.0/24&quot;, &quot;vlanNumber&quot;: 10, &quot;vlanType&quot;: &quot;Data&quot;}], &quot;version&quot;: &quot;string&quot;}`</span></a></p>
+<p class="ansible-option-line ansible-option-sample"><span class="ansible-option-sample-bold">Sample:</span> <a href="#id149"><span class="problematic" id="id150">:ansible-rv-sample-value:`{&quot;response&quot;: [{&quot;interfaceName&quot;: &quot;GigabitEthernet0/1&quot;, &quot;ipAddress&quot;: &quot;192.168.10.25&quot;, &quot;mask&quot;: 24, &quot;networkAddress&quot;: &quot;192.168.10.0&quot;, &quot;numberOfIPs&quot;: 254, &quot;prefix&quot;: &quot;192.168.10.0/24&quot;, &quot;vlanNumber&quot;: 10, &quot;vlanType&quot;: &quot;Data&quot;}], &quot;version&quot;: &quot;string&quot;}`</span></a></p>
 </div></td>
 </tr>
 <tr class="row-even"><td><div class="ansible-option-cell">
@@ -2361,7 +2384,7 @@ see <a class="reference internal" href="#ansible-collections-cisco-catalystcente
 </div></td>
 <td><div class="ansible-option-cell"><p>Details of the response containing device interface information retrieved by a specified range.</p>
 <p class="ansible-option-line"><span class="ansible-option-returned-bold">Returned:</span> always</p>
-<p class="ansible-option-line ansible-option-sample"><span class="ansible-option-sample-bold">Sample:</span> <a href="#id153"><span class="problematic" id="id154">:ansible-rv-sample-value:`{&quot;response&quot;: [{&quot;addresses&quot;: [], &quot;adminStatus&quot;: &quot;UP&quot;, &quot;className&quot;: null, &quot;description&quot;: &quot;&quot;, &quot;deviceId&quot;: &quot;e62e6405-13e4-4f1b-ae1c-580a28a96a88&quot;, &quot;duplex&quot;: &quot;FullDuplex&quot;, &quot;id&quot;: &quot;c9c638b6-4627-4a2e-be25-05f6e487bfcf&quot;, &quot;ifIndex&quot;: &quot;73&quot;, &quot;instanceTenantId&quot;: &quot;66e48af26fe687300375675e&quot;, &quot;instanceUuid&quot;: &quot;c9c638b6-4627-4a2e-be25-05f6e487bfcf&quot;, &quot;interfaceType&quot;: &quot;Physical&quot;, &quot;ipv4Address&quot;: null, &quot;ipv4Mask&quot;: null, &quot;isisSupport&quot;: &quot;false&quot;, &quot;lastIncomingPacketTime&quot;: null, &quot;lastOutgoingPacketTime&quot;: 1750896368000, &quot;lastUpdated&quot;: null, &quot;macAddress&quot;: &quot;0c:75:bd:42:db:c1&quot;, &quot;mappedPhysicalInterfaceId&quot;: null, &quot;mappedPhysicalInterfaceName&quot;: null, &quot;mediaType&quot;: null, &quot;mtu&quot;: &quot;9100&quot;, &quot;name&quot;: null, &quot;nativeVlanId&quot;: &quot;1&quot;, &quot;ospfSupport&quot;: &quot;false&quot;, &quot;pid&quot;: &quot;C9300-48UXM&quot;, &quot;portMode&quot;: &quot;access&quot;, &quot;portName&quot;: &quot;AppGigabitEthernet1/0/1&quot;, &quot;portType&quot;: &quot;Ethernet Port&quot;, &quot;serialNo&quot;: &quot;FJC2335S09F&quot;, &quot;series&quot;: &quot;Cisco Catalyst 9300 Series Switches&quot;, &quot;speed&quot;: &quot;1000000&quot;, &quot;status&quot;: &quot;up&quot;, &quot;vlanId&quot;: &quot;1&quot;, &quot;voiceVlan&quot;: &quot;&quot;}], &quot;version&quot;: &quot;string&quot;}`</span></a></p>
+<p class="ansible-option-line ansible-option-sample"><span class="ansible-option-sample-bold">Sample:</span> <a href="#id151"><span class="problematic" id="id152">:ansible-rv-sample-value:`{&quot;response&quot;: [{&quot;addresses&quot;: [], &quot;adminStatus&quot;: &quot;UP&quot;, &quot;className&quot;: null, &quot;description&quot;: &quot;&quot;, &quot;deviceId&quot;: &quot;e62e6405-13e4-4f1b-ae1c-580a28a96a88&quot;, &quot;duplex&quot;: &quot;FullDuplex&quot;, &quot;id&quot;: &quot;c9c638b6-4627-4a2e-be25-05f6e487bfcf&quot;, &quot;ifIndex&quot;: &quot;73&quot;, &quot;instanceTenantId&quot;: &quot;66e48af26fe687300375675e&quot;, &quot;instanceUuid&quot;: &quot;c9c638b6-4627-4a2e-be25-05f6e487bfcf&quot;, &quot;interfaceType&quot;: &quot;Physical&quot;, &quot;ipv4Address&quot;: null, &quot;ipv4Mask&quot;: null, &quot;isisSupport&quot;: &quot;false&quot;, &quot;lastIncomingPacketTime&quot;: null, &quot;lastOutgoingPacketTime&quot;: 1750896368000, &quot;lastUpdated&quot;: null, &quot;macAddress&quot;: &quot;0c:75:bd:42:db:c1&quot;, &quot;mappedPhysicalInterfaceId&quot;: null, &quot;mappedPhysicalInterfaceName&quot;: null, &quot;mediaType&quot;: null, &quot;mtu&quot;: &quot;9100&quot;, &quot;name&quot;: null, &quot;nativeVlanId&quot;: &quot;1&quot;, &quot;ospfSupport&quot;: &quot;false&quot;, &quot;pid&quot;: &quot;C9300-48UXM&quot;, &quot;portMode&quot;: &quot;access&quot;, &quot;portName&quot;: &quot;AppGigabitEthernet1/0/1&quot;, &quot;portType&quot;: &quot;Ethernet Port&quot;, &quot;serialNo&quot;: &quot;FJC2335S09F&quot;, &quot;series&quot;: &quot;Cisco Catalyst 9300 Series Switches&quot;, &quot;speed&quot;: &quot;1000000&quot;, &quot;status&quot;: &quot;up&quot;, &quot;vlanId&quot;: &quot;1&quot;, &quot;voiceVlan&quot;: &quot;&quot;}], &quot;version&quot;: &quot;string&quot;}`</span></a></p>
 </div></td>
 </tr>
 <tr class="row-odd"><td><div class="ansible-option-cell">
@@ -2370,7 +2393,7 @@ see <a class="reference internal" href="#ansible-collections-cisco-catalystcente
 </div></td>
 <td><div class="ansible-option-cell"><p>Details of the response containing a summary of the device.</p>
 <p class="ansible-option-line"><span class="ansible-option-returned-bold">Returned:</span> always</p>
-<p class="ansible-option-line ansible-option-sample"><span class="ansible-option-sample-bold">Sample:</span> <a href="#id155"><span class="problematic" id="id156">:ansible-rv-sample-value:`{&quot;response&quot;: {&quot;id&quot;: &quot;e62e6405-13e4-4f1b-ae1c-580a28a96a88&quot;, &quot;role&quot;: &quot;ACCESS&quot;, &quot;roleSource&quot;: &quot;MANUAL&quot;}, &quot;version&quot;: &quot;string&quot;}`</span></a></p>
+<p class="ansible-option-line ansible-option-sample"><span class="ansible-option-sample-bold">Sample:</span> <a href="#id153"><span class="problematic" id="id154">:ansible-rv-sample-value:`{&quot;response&quot;: {&quot;id&quot;: &quot;e62e6405-13e4-4f1b-ae1c-580a28a96a88&quot;, &quot;role&quot;: &quot;ACCESS&quot;, &quot;roleSource&quot;: &quot;MANUAL&quot;}, &quot;version&quot;: &quot;string&quot;}`</span></a></p>
 </div></td>
 </tr>
 <tr class="row-even"><td><div class="ansible-option-cell">
@@ -2379,7 +2402,7 @@ see <a class="reference internal" href="#ansible-collections-cisco-catalystcente
 </div></td>
 <td><div class="ansible-option-cell"><p>Details of the response containing interface information for a device.</p>
 <p class="ansible-option-line"><span class="ansible-option-returned-bold">Returned:</span> always</p>
-<p class="ansible-option-line ansible-option-sample"><span class="ansible-option-sample-bold">Sample:</span> <a href="#id157"><span class="problematic" id="id158">:ansible-rv-sample-value:`{&quot;response&quot;: [{&quot;addresses&quot;: [], &quot;adminStatus&quot;: &quot;UP&quot;, &quot;className&quot;: null, &quot;description&quot;: &quot;&quot;, &quot;deviceId&quot;: &quot;e62e6405-13e4-4f1b-ae1c-580a28a96a88&quot;, &quot;duplex&quot;: &quot;FullDuplex&quot;, &quot;id&quot;: &quot;c9c638b6-4627-4a2e-be25-05f6e487bfcf&quot;, &quot;ifIndex&quot;: &quot;73&quot;, &quot;instanceTenantId&quot;: &quot;66e48af26fe687300375675e&quot;, &quot;instanceUuid&quot;: &quot;c9c638b6-4627-4a2e-be25-05f6e487bfcf&quot;, &quot;interfaceType&quot;: &quot;Physical&quot;, &quot;ipv4Address&quot;: null, &quot;ipv4Mask&quot;: null, &quot;isisSupport&quot;: &quot;false&quot;, &quot;lastIncomingPacketTime&quot;: null, &quot;lastOutgoingPacketTime&quot;: 1750896368000, &quot;lastUpdated&quot;: null, &quot;macAddress&quot;: &quot;0c:75:bd:42:db:c1&quot;, &quot;mappedPhysicalInterfaceId&quot;: null, &quot;mappedPhysicalInterfaceName&quot;: null, &quot;mediaType&quot;: null, &quot;mtu&quot;: &quot;9100&quot;, &quot;name&quot;: null, &quot;nativeVlanId&quot;: &quot;1&quot;, &quot;ospfSupport&quot;: &quot;false&quot;, &quot;pid&quot;: &quot;C9300-48UXM&quot;, &quot;portMode&quot;: &quot;access&quot;, &quot;portName&quot;: &quot;AppGigabitEthernet1/0/1&quot;, &quot;portType&quot;: &quot;Ethernet Port&quot;, &quot;serialNo&quot;: &quot;FJC2335S09F&quot;, &quot;series&quot;: &quot;Cisco Catalyst 9300 Series Switches&quot;, &quot;speed&quot;: &quot;1000000&quot;, &quot;status&quot;: &quot;up&quot;, &quot;vlanId&quot;: &quot;1&quot;, &quot;voiceVlan&quot;: &quot;&quot;}], &quot;version&quot;: &quot;string&quot;}`</span></a></p>
+<p class="ansible-option-line ansible-option-sample"><span class="ansible-option-sample-bold">Sample:</span> <a href="#id155"><span class="problematic" id="id156">:ansible-rv-sample-value:`{&quot;response&quot;: [{&quot;addresses&quot;: [], &quot;adminStatus&quot;: &quot;UP&quot;, &quot;className&quot;: null, &quot;description&quot;: &quot;&quot;, &quot;deviceId&quot;: &quot;e62e6405-13e4-4f1b-ae1c-580a28a96a88&quot;, &quot;duplex&quot;: &quot;FullDuplex&quot;, &quot;id&quot;: &quot;c9c638b6-4627-4a2e-be25-05f6e487bfcf&quot;, &quot;ifIndex&quot;: &quot;73&quot;, &quot;instanceTenantId&quot;: &quot;66e48af26fe687300375675e&quot;, &quot;instanceUuid&quot;: &quot;c9c638b6-4627-4a2e-be25-05f6e487bfcf&quot;, &quot;interfaceType&quot;: &quot;Physical&quot;, &quot;ipv4Address&quot;: null, &quot;ipv4Mask&quot;: null, &quot;isisSupport&quot;: &quot;false&quot;, &quot;lastIncomingPacketTime&quot;: null, &quot;lastOutgoingPacketTime&quot;: 1750896368000, &quot;lastUpdated&quot;: null, &quot;macAddress&quot;: &quot;0c:75:bd:42:db:c1&quot;, &quot;mappedPhysicalInterfaceId&quot;: null, &quot;mappedPhysicalInterfaceName&quot;: null, &quot;mediaType&quot;: null, &quot;mtu&quot;: &quot;9100&quot;, &quot;name&quot;: null, &quot;nativeVlanId&quot;: &quot;1&quot;, &quot;ospfSupport&quot;: &quot;false&quot;, &quot;pid&quot;: &quot;C9300-48UXM&quot;, &quot;portMode&quot;: &quot;access&quot;, &quot;portName&quot;: &quot;AppGigabitEthernet1/0/1&quot;, &quot;portType&quot;: &quot;Ethernet Port&quot;, &quot;serialNo&quot;: &quot;FJC2335S09F&quot;, &quot;series&quot;: &quot;Cisco Catalyst 9300 Series Switches&quot;, &quot;speed&quot;: &quot;1000000&quot;, &quot;status&quot;: &quot;up&quot;, &quot;vlanId&quot;: &quot;1&quot;, &quot;voiceVlan&quot;: &quot;&quot;}], &quot;version&quot;: &quot;string&quot;}`</span></a></p>
 </div></td>
 </tr>
 <tr class="row-odd"><td><div class="ansible-option-cell">
@@ -2388,7 +2411,7 @@ see <a class="reference internal" href="#ansible-collections-cisco-catalystcente
 </div></td>
 <td><div class="ansible-option-cell"><p>Details of the response containing device link mismatch information from Inventory Insight API.</p>
 <p class="ansible-option-line"><span class="ansible-option-returned-bold">Returned:</span> always</p>
-<p class="ansible-option-line ansible-option-sample"><span class="ansible-option-sample-bold">Sample:</span> <a href="#id159"><span class="problematic" id="id160">:ansible-rv-sample-value:`{&quot;response&quot;: [{&quot;avgUpdateFrequency&quot;: 4.0, &quot;endDeviceHostName&quot;: &quot;switch-nyc-01&quot;, &quot;endDeviceId&quot;: &quot;device-1001&quot;, &quot;endDeviceIpAddress&quot;: &quot;192.168.1.10&quot;, &quot;endPortAddress&quot;: &quot;GigabitEthernet1/0/24&quot;, &quot;endPortAllowedVlanIds&quot;: &quot;10,20,30&quot;, &quot;endPortDuplex&quot;: &quot;full&quot;, &quot;endPortId&quot;: &quot;endport-1001&quot;, &quot;endPortMask&quot;: &quot;255.255.255.0&quot;, &quot;endPortName&quot;: &quot;Gi1/0/24&quot;, &quot;endPortNativeVlanId&quot;: &quot;10&quot;, &quot;endPortPepId&quot;: &quot;pep-ep-1001&quot;, &quot;endPortSpeed&quot;: &quot;1000Mbps&quot;, &quot;instanceTenantId&quot;: &quot;tenant-xyz123&quot;, &quot;instanceUuid&quot;: &quot;123e4567-e89b-12d3-a456-426614174000&quot;, &quot;lastUpdated&quot;: &quot;2025-06-26T10:15:00Z&quot;, &quot;linkStatus&quot;: &quot;up&quot;, &quot;numUpdates&quot;: 15, &quot;startDeviceHostName&quot;: &quot;router-dc-01&quot;, &quot;startDeviceId&quot;: &quot;device-2001&quot;, &quot;startDeviceIpAddress&quot;: &quot;192.168.1.1&quot;, &quot;startPortAddress&quot;: &quot;GigabitEthernet0/1&quot;, &quot;startPortAllowedVlanIds&quot;: &quot;10,20,30&quot;, &quot;startPortDuplex&quot;: &quot;full&quot;, &quot;startPortId&quot;: &quot;startport-2001&quot;, &quot;startPortMask&quot;: &quot;255.255.255.0&quot;, &quot;startPortName&quot;: &quot;Gi0/1&quot;, &quot;startPortNativeVlanId&quot;: &quot;10&quot;, &quot;startPortPepId&quot;: &quot;pep-sp-2001&quot;, &quot;startPortSpeed&quot;: &quot;1000Mbps&quot;, &quot;type&quot;: &quot;ethernet-link&quot;}], &quot;version&quot;: &quot;string&quot;}`</span></a></p>
+<p class="ansible-option-line ansible-option-sample"><span class="ansible-option-sample-bold">Sample:</span> <a href="#id157"><span class="problematic" id="id158">:ansible-rv-sample-value:`{&quot;response&quot;: [{&quot;avgUpdateFrequency&quot;: 4.0, &quot;endDeviceHostName&quot;: &quot;switch-nyc-01&quot;, &quot;endDeviceId&quot;: &quot;device-1001&quot;, &quot;endDeviceIpAddress&quot;: &quot;192.168.1.10&quot;, &quot;endPortAddress&quot;: &quot;GigabitEthernet1/0/24&quot;, &quot;endPortAllowedVlanIds&quot;: &quot;10,20,30&quot;, &quot;endPortDuplex&quot;: &quot;full&quot;, &quot;endPortId&quot;: &quot;endport-1001&quot;, &quot;endPortMask&quot;: &quot;255.255.255.0&quot;, &quot;endPortName&quot;: &quot;Gi1/0/24&quot;, &quot;endPortNativeVlanId&quot;: &quot;10&quot;, &quot;endPortPepId&quot;: &quot;pep-ep-1001&quot;, &quot;endPortSpeed&quot;: &quot;1000Mbps&quot;, &quot;instanceTenantId&quot;: &quot;tenant-xyz123&quot;, &quot;instanceUuid&quot;: &quot;123e4567-e89b-12d3-a456-426614174000&quot;, &quot;lastUpdated&quot;: &quot;2025-06-26T10:15:00Z&quot;, &quot;linkStatus&quot;: &quot;up&quot;, &quot;numUpdates&quot;: 15, &quot;startDeviceHostName&quot;: &quot;router-dc-01&quot;, &quot;startDeviceId&quot;: &quot;device-2001&quot;, &quot;startDeviceIpAddress&quot;: &quot;192.168.1.1&quot;, &quot;startPortAddress&quot;: &quot;GigabitEthernet0/1&quot;, &quot;startPortAllowedVlanIds&quot;: &quot;10,20,30&quot;, &quot;startPortDuplex&quot;: &quot;full&quot;, &quot;startPortId&quot;: &quot;startport-2001&quot;, &quot;startPortMask&quot;: &quot;255.255.255.0&quot;, &quot;startPortName&quot;: &quot;Gi0/1&quot;, &quot;startPortNativeVlanId&quot;: &quot;10&quot;, &quot;startPortPepId&quot;: &quot;pep-sp-2001&quot;, &quot;startPortSpeed&quot;: &quot;1000Mbps&quot;, &quot;type&quot;: &quot;ethernet-link&quot;}], &quot;version&quot;: &quot;string&quot;}`</span></a></p>
 </div></td>
 </tr>
 <tr class="row-even"><td><div class="ansible-option-cell">
@@ -2397,7 +2420,7 @@ see <a class="reference internal" href="#ansible-collections-cisco-catalystcente
 </div></td>
 <td><div class="ansible-option-cell"><p>Details of the response containing linecard information for the device.</p>
 <p class="ansible-option-line"><span class="ansible-option-returned-bold">Returned:</span> always</p>
-<p class="ansible-option-line ansible-option-sample"><span class="ansible-option-sample-bold">Sample:</span> <a href="#id161"><span class="problematic" id="id162">:ansible-rv-sample-value:`{&quot;response&quot;: [{&quot;partno&quot;: &quot;PN987654321&quot;, &quot;serialno&quot;: &quot;SN123456789&quot;, &quot;slotno&quot;: &quot;Slot-04&quot;, &quot;switchno&quot;: &quot;SW-001-A1&quot;}], &quot;version&quot;: &quot;string&quot;}`</span></a></p>
+<p class="ansible-option-line ansible-option-sample"><span class="ansible-option-sample-bold">Sample:</span> <a href="#id159"><span class="problematic" id="id160">:ansible-rv-sample-value:`{&quot;response&quot;: [{&quot;partno&quot;: &quot;PN987654321&quot;, &quot;serialno&quot;: &quot;SN123456789&quot;, &quot;slotno&quot;: &quot;Slot-04&quot;, &quot;switchno&quot;: &quot;SW-001-A1&quot;}], &quot;version&quot;: &quot;string&quot;}`</span></a></p>
 </div></td>
 </tr>
 <tr class="row-odd"><td><div class="ansible-option-cell">
@@ -2406,7 +2429,7 @@ see <a class="reference internal" href="#ansible-collections-cisco-catalystcente
 </div></td>
 <td><div class="ansible-option-cell"><p>Details of the response containing the count of modules.</p>
 <p class="ansible-option-line"><span class="ansible-option-returned-bold">Returned:</span> always</p>
-<p class="ansible-option-line ansible-option-sample"><span class="ansible-option-sample-bold">Sample:</span> <a href="#id163"><span class="problematic" id="id164">:ansible-rv-sample-value:`{&quot;module\_count\_info&quot;: [3], &quot;version&quot;: &quot;string&quot;}`</span></a></p>
+<p class="ansible-option-line ansible-option-sample"><span class="ansible-option-sample-bold">Sample:</span> <a href="#id161"><span class="problematic" id="id162">:ansible-rv-sample-value:`{&quot;module\_count\_info&quot;: [3], &quot;version&quot;: &quot;string&quot;}`</span></a></p>
 </div></td>
 </tr>
 <tr class="row-even"><td><div class="ansible-option-cell">
@@ -2415,7 +2438,7 @@ see <a class="reference internal" href="#ansible-collections-cisco-catalystcente
 </div></td>
 <td><div class="ansible-option-cell"><p>Details of the response containing network device information retrieved by IP address.</p>
 <p class="ansible-option-line"><span class="ansible-option-returned-bold">Returned:</span> always</p>
-<p class="ansible-option-line ansible-option-sample"><span class="ansible-option-sample-bold">Sample:</span> <a href="#id165"><span class="problematic" id="id166">:ansible-rv-sample-value:`{&quot;response&quot;: {&quot;apEthernetMacAddress&quot;: &quot;00:1A:2B:3C:4D:5E&quot;, &quot;apManagerInterfaceIp&quot;: &quot;10.10.10.15&quot;, &quot;associatedWlcIp&quot;: &quot;10.10.10.1&quot;, &quot;bootDateTime&quot;: &quot;2025-06-20T09:30:00Z&quot;, &quot;collectionInterval&quot;: &quot;300&quot;, &quot;collectionStatus&quot;: &quot;success&quot;, &quot;description&quot;: &quot;Office wireless access point on Floor 2&quot;, &quot;deviceSupportLevel&quot;: &quot;Gold&quot;, &quot;dnsResolvedManagementAddress&quot;: &quot;ap-office23.example.com&quot;, &quot;errorCode&quot;: &quot;0&quot;, &quot;errorDescription&quot;: &quot;&quot;, &quot;family&quot;: &quot;Cisco Aironet&quot;, &quot;hostname&quot;: &quot;AP-Office-23&quot;, &quot;id&quot;: &quot;ap-12345&quot;, &quot;instanceTenantId&quot;: &quot;tenant-001&quot;, &quot;instanceUuid&quot;: &quot;a1b2c3d4-e5f6-7890-1234-56789abcdef0&quot;, &quot;interfaceCount&quot;: &quot;6&quot;, &quot;inventoryStatusDetail&quot;: &quot;Active&quot;, &quot;lastDeviceResyncStartTime&quot;: &quot;2025-06-24T08:00:00Z&quot;, &quot;lastUpdateTime&quot;: 1687700000, &quot;lastUpdated&quot;: &quot;2025-06-25T10:00:00Z&quot;, &quot;lineCardCount&quot;: &quot;1&quot;, &quot;lineCardId&quot;: &quot;lc-001&quot;, &quot;location&quot;: &quot;Building 1, Floor 2&quot;, &quot;locationName&quot;: &quot;HQ Floor 2&quot;, &quot;macAddress&quot;: &quot;00:1A:2B:3C:4D:5E&quot;, &quot;managedAtleastOnce&quot;: true, &quot;managementIpAddress&quot;: &quot;10.10.10.15&quot;, &quot;managementState&quot;: &quot;Managed&quot;, &quot;memorySize&quot;: &quot;2048MB&quot;, &quot;pendingSyncRequestsCount&quot;: &quot;0&quot;, &quot;platformId&quot;: &quot;AIR-AP2800&quot;, &quot;reachabilityFailureReason&quot;: &quot;&quot;, &quot;reachabilityStatus&quot;: &quot;reachable&quot;, &quot;reasonsForDeviceResync&quot;: &quot;&quot;, &quot;reasonsForPendingSyncRequests&quot;: &quot;&quot;, &quot;role&quot;: &quot;Access Point&quot;, &quot;roleSource&quot;: &quot;auto-discovery&quot;, &quot;serialNumber&quot;: &quot;FTX12345678&quot;, &quot;series&quot;: &quot;2800&quot;, &quot;snmpContact&quot;: &quot;admin&#64;example.com&quot;, &quot;snmpLocation&quot;: &quot;Data Center Rack 5&quot;, &quot;softwareType&quot;: &quot;IOS-XE&quot;, &quot;softwareVersion&quot;: &quot;17.6.1&quot;, &quot;tagCount&quot;: &quot;4&quot;, &quot;tunnelUdpPort&quot;: &quot;4500&quot;, &quot;type&quot;: &quot;wireless-ap&quot;, &quot;upTime&quot;: &quot;3 days, 5 hours&quot;, &quot;uptimeSeconds&quot;: 277200, &quot;vendor&quot;: &quot;Cisco&quot;, &quot;waasDeviceMode&quot;: &quot;N/A&quot;}, &quot;version&quot;: &quot;string&quot;}`</span></a></p>
+<p class="ansible-option-line ansible-option-sample"><span class="ansible-option-sample-bold">Sample:</span> <a href="#id163"><span class="problematic" id="id164">:ansible-rv-sample-value:`{&quot;response&quot;: {&quot;apEthernetMacAddress&quot;: &quot;00:1A:2B:3C:4D:5E&quot;, &quot;apManagerInterfaceIp&quot;: &quot;10.10.10.15&quot;, &quot;associatedWlcIp&quot;: &quot;10.10.10.1&quot;, &quot;bootDateTime&quot;: &quot;2025-06-20T09:30:00Z&quot;, &quot;collectionInterval&quot;: &quot;300&quot;, &quot;collectionStatus&quot;: &quot;success&quot;, &quot;description&quot;: &quot;Office wireless access point on Floor 2&quot;, &quot;deviceSupportLevel&quot;: &quot;Gold&quot;, &quot;dnsResolvedManagementAddress&quot;: &quot;ap-office23.example.com&quot;, &quot;errorCode&quot;: &quot;0&quot;, &quot;errorDescription&quot;: &quot;&quot;, &quot;family&quot;: &quot;Cisco Aironet&quot;, &quot;hostname&quot;: &quot;AP-Office-23&quot;, &quot;id&quot;: &quot;ap-12345&quot;, &quot;instanceTenantId&quot;: &quot;tenant-001&quot;, &quot;instanceUuid&quot;: &quot;a1b2c3d4-e5f6-7890-1234-56789abcdef0&quot;, &quot;interfaceCount&quot;: &quot;6&quot;, &quot;inventoryStatusDetail&quot;: &quot;Active&quot;, &quot;lastDeviceResyncStartTime&quot;: &quot;2025-06-24T08:00:00Z&quot;, &quot;lastUpdateTime&quot;: 1687700000, &quot;lastUpdated&quot;: &quot;2025-06-25T10:00:00Z&quot;, &quot;lineCardCount&quot;: &quot;1&quot;, &quot;lineCardId&quot;: &quot;lc-001&quot;, &quot;location&quot;: &quot;Building 1, Floor 2&quot;, &quot;locationName&quot;: &quot;HQ Floor 2&quot;, &quot;macAddress&quot;: &quot;00:1A:2B:3C:4D:5E&quot;, &quot;managedAtleastOnce&quot;: true, &quot;managementIpAddress&quot;: &quot;10.10.10.15&quot;, &quot;managementState&quot;: &quot;Managed&quot;, &quot;memorySize&quot;: &quot;2048MB&quot;, &quot;pendingSyncRequestsCount&quot;: &quot;0&quot;, &quot;platformId&quot;: &quot;AIR-AP2800&quot;, &quot;reachabilityFailureReason&quot;: &quot;&quot;, &quot;reachabilityStatus&quot;: &quot;reachable&quot;, &quot;reasonsForDeviceResync&quot;: &quot;&quot;, &quot;reasonsForPendingSyncRequests&quot;: &quot;&quot;, &quot;role&quot;: &quot;Access Point&quot;, &quot;roleSource&quot;: &quot;auto-discovery&quot;, &quot;serialNumber&quot;: &quot;FTX12345678&quot;, &quot;series&quot;: &quot;2800&quot;, &quot;snmpContact&quot;: &quot;admin&#64;example.com&quot;, &quot;snmpLocation&quot;: &quot;Data Center Rack 5&quot;, &quot;softwareType&quot;: &quot;IOS-XE&quot;, &quot;softwareVersion&quot;: &quot;17.6.1&quot;, &quot;tagCount&quot;: &quot;4&quot;, &quot;tunnelUdpPort&quot;: &quot;4500&quot;, &quot;type&quot;: &quot;wireless-ap&quot;, &quot;upTime&quot;: &quot;3 days, 5 hours&quot;, &quot;uptimeSeconds&quot;: 277200, &quot;vendor&quot;: &quot;Cisco&quot;, &quot;waasDeviceMode&quot;: &quot;N/A&quot;}, &quot;version&quot;: &quot;string&quot;}`</span></a></p>
 </div></td>
 </tr>
 <tr class="row-odd"><td><div class="ansible-option-cell">
@@ -2424,7 +2447,7 @@ see <a class="reference internal" href="#ansible-collections-cisco-catalystcente
 </div></td>
 <td><div class="ansible-option-cell"><p>Details of the response containing Power over Ethernet (POE) statistics.</p>
 <p class="ansible-option-line"><span class="ansible-option-returned-bold">Returned:</span> always</p>
-<p class="ansible-option-line ansible-option-sample"><span class="ansible-option-sample-bold">Sample:</span> <a href="#id167"><span class="problematic" id="id168">:ansible-rv-sample-value:`{&quot;response&quot;: {&quot;powerAllocated&quot;: &quot;525&quot;, &quot;powerConsumed&quot;: &quot;0&quot;, &quot;powerRemaining&quot;: &quot;525&quot;}, &quot;version&quot;: &quot;string&quot;}`</span></a></p>
+<p class="ansible-option-line ansible-option-sample"><span class="ansible-option-sample-bold">Sample:</span> <a href="#id165"><span class="problematic" id="id166">:ansible-rv-sample-value:`{&quot;response&quot;: {&quot;powerAllocated&quot;: &quot;525&quot;, &quot;powerConsumed&quot;: &quot;0&quot;, &quot;powerRemaining&quot;: &quot;525&quot;}, &quot;version&quot;: &quot;string&quot;}`</span></a></p>
 </div></td>
 </tr>
 <tr class="row-even"><td><div class="ansible-option-cell">
@@ -2433,7 +2456,7 @@ see <a class="reference internal" href="#ansible-collections-cisco-catalystcente
 </div></td>
 <td><div class="ansible-option-cell"><p>Details of the response containing the polling interval value.</p>
 <p class="ansible-option-line"><span class="ansible-option-returned-bold">Returned:</span> always</p>
-<p class="ansible-option-line ansible-option-sample"><span class="ansible-option-sample-bold">Sample:</span> <a href="#id169"><span class="problematic" id="id170">:ansible-rv-sample-value:`{&quot;device\_polling\_interval\_info&quot;: [86400], &quot;version&quot;: &quot;string&quot;}`</span></a></p>
+<p class="ansible-option-line ansible-option-sample"><span class="ansible-option-sample-bold">Sample:</span> <a href="#id167"><span class="problematic" id="id168">:ansible-rv-sample-value:`{&quot;device\_polling\_interval\_info&quot;: [86400], &quot;version&quot;: &quot;string&quot;}`</span></a></p>
 </div></td>
 </tr>
 <tr class="row-odd"><td><div class="ansible-option-cell">
@@ -2442,7 +2465,7 @@ see <a class="reference internal" href="#ansible-collections-cisco-catalystcente
 </div></td>
 <td><div class="ansible-option-cell"><p>Details of the response containing stack information for the device.</p>
 <p class="ansible-option-line"><span class="ansible-option-returned-bold">Returned:</span> always</p>
-<p class="ansible-option-line ansible-option-sample"><span class="ansible-option-sample-bold">Sample:</span> <a href="#id171"><span class="problematic" id="id172">:ansible-rv-sample-value:`{&quot;response&quot;: {&quot;device\_stack\_info&quot;: [{&quot;deviceId&quot;: &quot;e62e6405-13e4-4f1b-ae1c-580a28a96a88&quot;, &quot;stackPortInfo&quot;: [{&quot;isSynchOk&quot;: &quot;Yes&quot;, &quot;linkActive&quot;: false, &quot;linkOk&quot;: false, &quot;name&quot;: &quot;StackSub-St1-1&quot;, &quot;neighborPort&quot;: &quot;NONE&quot;, &quot;nrLinkOkChanges&quot;: 0, &quot;stackCableLengthInfo&quot;: &quot;NO\_CABLE&quot;, &quot;stackPortOperStatusInfo&quot;: &quot;DOWN&quot;, &quot;switchPort&quot;: &quot;1/1&quot;}, {&quot;isSynchOk&quot;: &quot;Yes&quot;, &quot;linkActive&quot;: false, &quot;linkOk&quot;: false, &quot;name&quot;: &quot;StackSub-St1-2&quot;, &quot;neighborPort&quot;: &quot;NONE&quot;, &quot;nrLinkOkChanges&quot;: 0, &quot;stackCableLengthInfo&quot;: &quot;NO\_CABLE&quot;, &quot;stackPortOperStatusInfo&quot;: &quot;DOWN&quot;, &quot;switchPort&quot;: &quot;1/2&quot;}], &quot;stackSwitchInfo&quot;: [{&quot;entPhysicalIndex&quot;: &quot;1000&quot;, &quot;hwPriority&quot;: 0, &quot;macAddress&quot;: &quot;0c:75:bd:42:db:80&quot;, &quot;numNextReload&quot;: 1, &quot;platformId&quot;: &quot;C9300-48UXM&quot;, &quot;role&quot;: &quot;ACTIVE&quot;, &quot;serialNumber&quot;: &quot;FJC2335S09F&quot;, &quot;softwareImage&quot;: &quot;17.02.01&quot;, &quot;stackMemberNumber&quot;: 1, &quot;state&quot;: &quot;READY&quot;, &quot;switchPriority&quot;: 1}], &quot;svlSwitchInfo&quot;: null}]}, &quot;version&quot;: &quot;string&quot;}`</span></a></p>
+<p class="ansible-option-line ansible-option-sample"><span class="ansible-option-sample-bold">Sample:</span> <a href="#id169"><span class="problematic" id="id170">:ansible-rv-sample-value:`{&quot;response&quot;: {&quot;device\_stack\_info&quot;: [{&quot;deviceId&quot;: &quot;e62e6405-13e4-4f1b-ae1c-580a28a96a88&quot;, &quot;stackPortInfo&quot;: [{&quot;isSynchOk&quot;: &quot;Yes&quot;, &quot;linkActive&quot;: false, &quot;linkOk&quot;: false, &quot;name&quot;: &quot;StackSub-St1-1&quot;, &quot;neighborPort&quot;: &quot;NONE&quot;, &quot;nrLinkOkChanges&quot;: 0, &quot;stackCableLengthInfo&quot;: &quot;NO\_CABLE&quot;, &quot;stackPortOperStatusInfo&quot;: &quot;DOWN&quot;, &quot;switchPort&quot;: &quot;1/1&quot;}, {&quot;isSynchOk&quot;: &quot;Yes&quot;, &quot;linkActive&quot;: false, &quot;linkOk&quot;: false, &quot;name&quot;: &quot;StackSub-St1-2&quot;, &quot;neighborPort&quot;: &quot;NONE&quot;, &quot;nrLinkOkChanges&quot;: 0, &quot;stackCableLengthInfo&quot;: &quot;NO\_CABLE&quot;, &quot;stackPortOperStatusInfo&quot;: &quot;DOWN&quot;, &quot;switchPort&quot;: &quot;1/2&quot;}], &quot;stackSwitchInfo&quot;: [{&quot;entPhysicalIndex&quot;: &quot;1000&quot;, &quot;hwPriority&quot;: 0, &quot;macAddress&quot;: &quot;0c:75:bd:42:db:80&quot;, &quot;numNextReload&quot;: 1, &quot;platformId&quot;: &quot;C9300-48UXM&quot;, &quot;role&quot;: &quot;ACTIVE&quot;, &quot;serialNumber&quot;: &quot;FJC2335S09F&quot;, &quot;softwareImage&quot;: &quot;17.02.01&quot;, &quot;stackMemberNumber&quot;: 1, &quot;state&quot;: &quot;READY&quot;, &quot;switchPriority&quot;: 1}], &quot;svlSwitchInfo&quot;: null}]}, &quot;version&quot;: &quot;string&quot;}`</span></a></p>
 </div></td>
 </tr>
 <tr class="row-even"><td><div class="ansible-option-cell">
@@ -2451,7 +2474,7 @@ see <a class="reference internal" href="#ansible-collections-cisco-catalystcente
 </div></td>
 <td><div class="ansible-option-cell"><p>Details of the response containing supervisor card information for the device.</p>
 <p class="ansible-option-line"><span class="ansible-option-returned-bold">Returned:</span> always</p>
-<p class="ansible-option-line ansible-option-sample"><span class="ansible-option-sample-bold">Sample:</span> <a href="#id173"><span class="problematic" id="id174">:ansible-rv-sample-value:`{&quot;response&quot;: [{&quot;partno&quot;: &quot;PN9876543210&quot;, &quot;serialno&quot;: &quot;SN1234567890&quot;, &quot;slotno&quot;: &quot;3&quot;, &quot;switchno&quot;: &quot;SW-01&quot;}], &quot;version&quot;: &quot;string&quot;}`</span></a></p>
+<p class="ansible-option-line ansible-option-sample"><span class="ansible-option-sample-bold">Sample:</span> <a href="#id171"><span class="problematic" id="id172">:ansible-rv-sample-value:`{&quot;response&quot;: [{&quot;partno&quot;: &quot;PN9876543210&quot;, &quot;serialno&quot;: &quot;SN1234567890&quot;, &quot;slotno&quot;: &quot;3&quot;, &quot;switchno&quot;: &quot;SW-01&quot;}], &quot;version&quot;: &quot;string&quot;}`</span></a></p>
 </div></td>
 </tr>
 </tbody>
