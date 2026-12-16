@@ -868,8 +868,9 @@ options:
             description:
               - Names of imported SWIM sub-package images to activate.
               - On Catalyst Center 2.3.7.9, 2.3.7.10, 2.3.7.11, and 2.3.7.12,
-                images classified as SMU or PSIRT SMU in the Image Repository
-                are activated with the associated base C(image_name).
+                specify C(image_name) to activate the base image and any SMU,
+                PSIRT SMU, and APSP packages together in one request.
+              - SMU and PSIRT SMU packages require C(image_name).
               - Set C(force_activation) to C(true) to apply an SMU to a device
                 that reports its base image as compliant.
               - To activate an APSP, include its imported filename and target
@@ -1495,17 +1496,18 @@ EXAMPLES = r"""
           distribute_if_needed: true
           schedule_validate: false
 
-- name: Activate a base image and APSP on a wireless LAN controller
+- name: Activate a base image with SMU and APSP on a wireless LAN controller
   cisco.catalystcenter.swim_workflow_manager:
     catalystcenter_host: "{{ catalystcenter_host }}"
     catalystcenter_username: "{{ catalystcenter_username }}"
     catalystcenter_password: "{{ catalystcenter_password }}"
-    catalystcenter_version: "{{ catalystcenter_version }}"
+    catalystcenter_version: "2.3.7.12"
     config:
       - image_activation_details:
           device_ip_address: 192.0.2.20
           image_name: "{{ wlc_image_filename }}"
           sub_package_images:
+            - "{{ wlc_smu_filename }}"
             - "{{ wlc_apsp_filename }}"
           activate_lower_image_version: false
           device_upgrade_mode: install
@@ -6665,8 +6667,9 @@ class Swim(CatalystCenterBase):
 
         self.log("Fetching image activation parameters from playbook.", "INFO")
 
-        smu_image_ids = []
+        maintenance_image_ids = []
         if sub_package_images and self.get_ccc_version() in self.SMU_ACTIVATION_VERSIONS:
+            base_image_requested = bool(image_name and image_name.strip())
             sub_package_ids = {}
             for package_name in dict.fromkeys(sub_package_images):
                 package_id, image_type, lookup_error = self._get_activation_sub_package(
@@ -6675,18 +6678,19 @@ class Swim(CatalystCenterBase):
                 if lookup_error:
                     self.msg = lookup_error
                     return self.set_operation_result("failed", False, self.msg, "ERROR")
-                if image_type in self.SMU_IMAGE_TYPES:
-                    smu_image_ids.append(package_id)
+                is_smu = image_type in self.SMU_IMAGE_TYPES
+                if is_smu and not base_image_requested:
+                    self.msg = "SMU activation requires a base image_name."
+                    return self.set_operation_result("failed", False, self.msg, "ERROR")
+
+                if is_smu or (image_type == "APSP" and base_image_requested):
+                    maintenance_image_ids.append(package_id)
                 else:
                     sub_package_ids[package_name] = package_id
 
-            if smu_image_ids and (not image_name or not image_name.strip()):
-                self.msg = "SMU activation requires a base image_name."
-                return self.set_operation_result("failed", False, self.msg, "ERROR")
-
             image_ids = {image_name: self.get_image_id_v1(image_name), **sub_package_ids}
-            if smu_image_ids and not image_ids[image_name]:
-                self.msg = "Could not resolve base image {0!r} for SMU activation.".format(
+            if maintenance_image_ids and not image_ids[image_name]:
+                self.msg = "Could not resolve base image {0!r} for SMU or APSP activation.".format(
                     image_name
                 )
                 return self.set_operation_result("failed", False, self.msg, "ERROR")
@@ -6711,8 +6715,8 @@ class Swim(CatalystCenterBase):
                 name: dict(legacy_options, imageUuidList=[image_id] if image_id else [])
                 for name, image_id in image_ids.items()
             }
-            if smu_image_ids:
-                legacy_image_payloads[image_name]["smuImageUuidList"] = smu_image_ids
+            if maintenance_image_ids:
+                legacy_image_payloads[image_name]["smuImageUuidList"] = maintenance_image_ids
 
         if image_ids and not (len(image_ids) == 1 and None in image_ids):
             self.log(
