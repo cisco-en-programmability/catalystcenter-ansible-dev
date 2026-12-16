@@ -616,8 +616,10 @@ options:
               image to be distributed.
             type: str
           sub_package_images:
-            description: Specifies a list of SWIM sub-package
-              image names.
+            description:
+              - Names of SWIM sub-package images to distribute.
+              - To distribute an APSP, include its imported filename and
+                target the compatible wireless LAN controller.
             type: list
             elements: str
           device_serial_number:
@@ -863,8 +865,16 @@ options:
               image to be activated.
             type: str
           sub_package_images:
-            description: Specifies a list of SWIM sub-package
-              image names.
+            description:
+              - Names of imported SWIM sub-package images to activate.
+              - On Catalyst Center 2.3.7.9, 2.3.7.10, 2.3.7.11, and 2.3.7.12,
+                specify C(image_name) to activate the base image and any SMU,
+                PSIRT SMU, and APSP packages together in one request.
+              - SMU and PSIRT SMU packages require C(image_name).
+              - Set C(force_activation) to C(true) to apply an SMU to a device
+                that reports its base image as compliant.
+              - To activate an APSP, include its imported filename and target
+                the compatible wireless LAN controller.
             type: list
             elements: str
           device_serial_number:
@@ -1326,6 +1336,23 @@ EXAMPLES = r"""
           activate_lower_image_version: false
           distribute_if_needed: true
 
+- name: Activate a base image with an imported SMU on one device
+  cisco.catalystcenter.swim_workflow_manager:
+    catalystcenter_host: "{{ catalystcenter_host }}"
+    catalystcenter_username: "{{ catalystcenter_username }}"
+    catalystcenter_password: "{{ catalystcenter_password }}"
+    catalystcenter_version: "2.3.7.9"
+    config:
+      - image_activation_details:
+          device_ip_address: 192.0.2.10
+          image_name: cat9k_iosxe.17.12.01.SPA.bin
+          sub_package_images:
+            - cat9k_iosxe.17.12.01.CSCxx12345.SPA.smu.bin
+          activate_lower_image_version: false
+          device_upgrade_mode: install
+          distribute_if_needed: true
+          schedule_validate: false
+
 - name: Activate the given image on devices associated
     to that site with specified role.
   cisco.catalystcenter.swim_workflow_manager:
@@ -1469,6 +1496,23 @@ EXAMPLES = r"""
           distribute_if_needed: true
           schedule_validate: false
 
+- name: Activate a base image with SMU and APSP on a wireless LAN controller
+  cisco.catalystcenter.swim_workflow_manager:
+    catalystcenter_host: "{{ catalystcenter_host }}"
+    catalystcenter_username: "{{ catalystcenter_username }}"
+    catalystcenter_password: "{{ catalystcenter_password }}"
+    catalystcenter_version: "2.3.7.12"
+    config:
+      - image_activation_details:
+          device_ip_address: 192.0.2.20
+          image_name: "{{ wlc_image_filename }}"
+          sub_package_images:
+            - "{{ wlc_smu_filename }}"
+            - "{{ wlc_apsp_filename }}"
+          activate_lower_image_version: false
+          device_upgrade_mode: install
+          distribute_if_needed: true
+
 - name: Delete image from Cisco Catalyst Center for v3.1.3.0.
   cisco.catalystcenter.swim_workflow_manager:
     catalystcenter_host: "{{catalystcenter_host}}"
@@ -1542,6 +1586,11 @@ class Swim(CatalystCenterBase):
     """Class containing member attributes for Swim workflow_manager module"""
 
     BULK_REQUEST_LIMIT = 500
+    SMU_ACTIVATION_VERSIONS = ("2.3.7.9", "2.3.7.10", "2.3.7.11", "2.3.7.12")
+    SMU_IMAGE_TYPES = ("SMU", "PSIRT_SMU")
+    IMAGE_CATALOG_TYPES = SMU_IMAGE_TYPES + (
+        "SYSTEM", "SUBPACKAGE", "APSP", "APDP", "ROMMON_SW"
+    )
 
     def __init__(self, module):
         super().__init__(module)
@@ -1555,6 +1604,13 @@ class Swim(CatalystCenterBase):
         # Devices excluded before the operation (unreachable/AP) keyed by IP -> reason, surfaced in the response.
         self.distribution_ineligible_devices = {}
         self.activation_ineligible_devices = {}
+
+    def get_catalystcenter_params(self, params):
+        """Use the 2.3.7.9 SDK profile for supported 2.3.7.x appliance releases."""
+        sdk_params = super().get_catalystcenter_params(params)
+        if sdk_params["catalystcenter_version"] in self.SMU_ACTIVATION_VERSIONS:
+            sdk_params["catalystcenter_version"] = "2.3.7.9"
+        return sdk_params
 
     def validate_input(self):
         """
@@ -1597,6 +1653,35 @@ class Swim(CatalystCenterBase):
             self.log(self.msg, "ERROR")
             self.status = "failed"
             return self
+
+        if self.get_ccc_version() in self.SMU_ACTIVATION_VERSIONS:
+            for index, config in enumerate(valid_temp, start=1):
+                activation_details = config.get("image_activation_details") or {}
+                sub_package_images = activation_details.get("sub_package_images")
+                if sub_package_images is None:
+                    continue
+
+                field_path = "config[{0}].image_activation_details.sub_package_images".format(index)
+                self.log(
+                    "Validating {0} (input type: {1}).".format(
+                        field_path, type(sub_package_images).__name__
+                    ),
+                    "DEBUG",
+                )
+                if not isinstance(sub_package_images, list) or any(
+                    not isinstance(name, str) or not name.strip() for name in sub_package_images
+                ):
+                    self.msg = "{0} must be a list of non-empty image names.".format(field_path)
+                    return self.set_operation_result("failed", False, self.msg, "ERROR")
+
+                image_name = activation_details.get("image_name")
+                if (
+                    sub_package_images
+                    and image_name is not None
+                    and not isinstance(image_name, str)
+                ):
+                    self.msg = "The base image_name for {0} must be a string.".format(field_path)
+                    return self.set_operation_result("failed", False, self.msg, "ERROR")
 
         self.validated_config = valid_temp
         self.msg = "Successfully validated playbook config params: {0}".format(
@@ -1686,6 +1771,15 @@ class Swim(CatalystCenterBase):
 
         return image_id
 
+    def _get_software_image_details_by_name(self, name):
+        """Query the Image Repository for a named image."""
+        return self.catalystcenter._exec(
+            family="software_image_management_swim",
+            function="get_software_image_details",
+            op_modifies=False,
+            params={"image_name": name},
+        )
+
     def get_image_id_v1(self, name):
         """
         Retrieve the unique image ID based on the provided image name.
@@ -1696,18 +1790,12 @@ class Swim(CatalystCenterBase):
             str or None: The unique image ID (UUID) if a single matching image is found, otherwise None.
         Description:
             This function sends a request to Cisco Catalyst Center to retrieve details about a software image based on its name.
-            It extracts and returns the image ID if a single matching image is found. If no image or multiple
-            images are found with the same name, it raises an exception.
+            It returns None when the lookup fails or does not return a unique image UUID.
         """
 
         self.log("Attempting to find image ID for image with name: '{0}'".format(name), "DEBUG")
         try:
-            image_response = self.catalystcenter._exec(
-                family="software_image_management_swim",
-                function="get_software_image_details",
-                op_modifies=True,
-                params={"image_name": name},
-            )
+            image_response = self._get_software_image_details_by_name(name)
 
             self.log("Received API response from 'get_software_image_details': {0}".format(str(image_response)), "DEBUG")
 
@@ -1735,6 +1823,78 @@ class Swim(CatalystCenterBase):
         except Exception as e:
             self.log("An exception occurred while retrieving image ID for '{0}': {1}".format(name, str(e)), "ERROR")
             return None
+
+    def _get_sub_package_image_type(self, name):
+        """Resolve an image type when the legacy lookup returns a generic type."""
+        self.log("Looking up the catalog type for sub-package {0!r}.".format(name), "DEBUG")
+        try:
+            response = self.catalystcenter._exec(
+                family="software_image_management_swim",
+                function="returns_list_of_software_images",
+                op_modifies=False,
+                params={"name": name, "imported": True},
+            )
+        except Exception:
+            return None, (
+                "Failed to query the image catalog for sub-package {0!r}. "
+                "Check Catalyst Center connectivity and permissions."
+            ).format(name)
+
+        images = response.get("response") if isinstance(response, dict) else None
+        if not isinstance(images, list):
+            return None, "Invalid image catalog response for sub-package {0!r}.".format(name)
+
+        # The catalog's name filter also returns partial matches.
+        matches = [
+            image for image in images if isinstance(image, dict) and image.get("name") == name
+        ]
+        if len(matches) != 1 or matches[0].get("imageType") not in self.IMAGE_CATALOG_TYPES:
+            return None, (
+                "Could not determine a unique image type for sub-package {0!r}."
+            ).format(name)
+
+        return matches[0]["imageType"], None
+
+    def _get_activation_sub_package(self, name):
+        """Return the legacy image UUID, catalog type, and any lookup error."""
+        self.log("Looking up sub-package {0!r} in the Image Repository.".format(name), "DEBUG")
+        try:
+            image_response = self._get_software_image_details_by_name(name)
+        except Exception:
+            return None, None, (
+                "Failed to query the Image Repository for sub-package {0!r}. "
+                "Check Catalyst Center connectivity and permissions."
+            ).format(name)
+
+        images = image_response.get("response") if isinstance(image_response, dict) else None
+        if not isinstance(images, list):
+            return None, None, "Invalid Image Repository response for sub-package {0!r}.".format(
+                name
+            )
+
+        if not images:
+            return None, None, "Sub-package {0!r} was not found in the Image Repository.".format(
+                name
+            )
+
+        if len(images) > 1:
+            return None, None, "Multiple Image Repository matches for sub-package {0!r}.".format(
+                name
+            )
+
+        image = images[0]
+        image_id = image.get("imageUuid") if isinstance(image, dict) else None
+        if not isinstance(image_id, str) or not image_id.strip():
+            return None, None, (
+                "The Image Repository returned no UUID for sub-package {0!r}."
+            ).format(name)
+
+        image_type = image.get("imageType")
+        if image_type in self.IMAGE_CATALOG_TYPES:
+            return image_id, image_type, None
+
+        image_type, lookup_error = self._get_sub_package_image_type(name)
+        return image_id, image_type, lookup_error
 
     def get_cco_image_id(self, cco_image_name):
         """
@@ -6480,10 +6640,8 @@ class Swim(CatalystCenterBase):
             return self
 
         device_ip = self.get_device_ip_from_id(activation_device_id)
-        image_name = self.want.get("activation_details").get("image_name")
-        sub_package_images = self.want.get("activation_details").get(
-            "sub_package_images"
-        )
+        image_name = activation_details.get("image_name")
+        sub_package_images = activation_details.get("sub_package_images")
 
         self.log(
             "Fetched device details: "
@@ -6509,15 +6667,56 @@ class Swim(CatalystCenterBase):
 
         self.log("Fetching image activation parameters from playbook.", "INFO")
 
-        all_images_for_activation = []
-        all_images_for_activation.append(image_name)
+        maintenance_image_ids = []
+        if sub_package_images and self.get_ccc_version() in self.SMU_ACTIVATION_VERSIONS:
+            base_image_requested = bool(image_name and image_name.strip())
+            sub_package_ids = {}
+            for package_name in dict.fromkeys(sub_package_images):
+                package_id, image_type, lookup_error = self._get_activation_sub_package(
+                    package_name
+                )
+                if lookup_error:
+                    self.msg = lookup_error
+                    return self.set_operation_result("failed", False, self.msg, "ERROR")
+                is_smu = image_type in self.SMU_IMAGE_TYPES
+                if is_smu and not base_image_requested:
+                    self.msg = "SMU activation requires a base image_name."
+                    return self.set_operation_result("failed", False, self.msg, "ERROR")
 
-        if sub_package_images:
-            all_images_for_activation.extend([str(img) for img in sub_package_images])
+                if is_smu or (image_type == "APSP" and base_image_requested):
+                    maintenance_image_ids.append(package_id)
+                else:
+                    sub_package_ids[package_name] = package_id
 
-        image_ids = {
-            image: self.get_image_id_v1(image) for image in all_images_for_activation
-        }
+            image_ids = {image_name: self.get_image_id_v1(image_name), **sub_package_ids}
+            if maintenance_image_ids and not image_ids[image_name]:
+                self.msg = "Could not resolve base image {0!r} for SMU or APSP activation.".format(
+                    image_name
+                )
+                return self.set_operation_result("failed", False, self.msg, "ERROR")
+        else:
+            all_images_for_activation = [image_name]
+            if sub_package_images:
+                all_images_for_activation.extend(str(img) for img in sub_package_images)
+            image_ids = {
+                image: self.get_image_id_v1(image) for image in all_images_for_activation
+            }
+
+        uses_legacy_activation = (
+            self.compare_catalystcenter_versions(self.get_ccc_version(), "3.1.3.0") < 0
+        )
+        if uses_legacy_activation:
+            legacy_options = {
+                "activateLowerImageVersion": activation_details.get("activate_lower_image_version"),
+                "deviceUpgradeMode": activation_details.get("device_upgrade_mode"),
+                "distributeIfNeeded": activation_details.get("distribute_if_needed"),
+            }
+            legacy_image_payloads = {
+                name: dict(legacy_options, imageUuidList=[image_id] if image_id else [])
+                for name, image_id in image_ids.items()
+            }
+            if maintenance_image_ids:
+                legacy_image_payloads[image_name]["smuImageUuidList"] = maintenance_image_ids
 
         if image_ids and not (len(image_ids) == 1 and None in image_ids):
             self.log(
@@ -6570,24 +6769,14 @@ class Swim(CatalystCenterBase):
             activation_payload_list = []
 
             # OLD FLOW (for CatalystCenter < 3.1.3.0)
-            if self.compare_catalystcenter_versions(self.get_ccc_version(), "3.1.3.0") < 0:
+            if uses_legacy_activation:
                 for image_name, image_id in image_ids.items():
-                    payload = [
-                        {
-                            "activateLowerImageVersion": activation_details.get("activate_lower_image_version"),
-                            "deviceUpgradeMode": activation_details.get("device_upgrade_mode"),
-                            "distributeIfNeeded": activation_details.get("distribute_if_needed"),
-                            "deviceUuid": self.have.get("activation_device_id"),
-                            "imageUuidList": [image_id] if image_id else [],
-                        }
-                    ]
-
                     activation_params = {
                         "schedule_validate": activation_details.get("schedule_validate"),
-                        "payload": payload,
+                        "payload": [
+                            dict(legacy_image_payloads[image_name], deviceUuid=activation_device_id)
+                        ],
                     }
-
-                    self.log("Activation Params: {0}".format(str(activation_params)), "INFO")
 
                     response = self.catalystcenter._exec(
                         family="software_image_management_swim",
@@ -6762,7 +6951,7 @@ class Swim(CatalystCenterBase):
         failed_reason_by_device = {}
 
         # OLD FLOW (for CatalystCenter < 3.1.3.0)
-        if self.compare_catalystcenter_versions(self.get_ccc_version(), "3.1.3.0") < 0:
+        if uses_legacy_activation:
             self.log(
                 "Using old version of SWIM API for image activation (< 3.1.3.0)",
                 "INFO",
@@ -6782,7 +6971,7 @@ class Swim(CatalystCenterBase):
                     "INFO",
                 )
 
-                for image_name, image_id in image_ids.items():
+                for image_name in image_ids:
                     # Initialize variables
                     elg_device_ip = None
                     device_id = device_uuid
@@ -6806,13 +6995,7 @@ class Swim(CatalystCenterBase):
                     elg_device_list.append(elg_device_ip)
 
                     activation_bulk_payload.append(
-                        dict(
-                            activateLowerImageVersion=activation_details.get("activate_lower_image_version"),
-                            deviceUpgradeMode=activation_details.get("device_upgrade_mode"),
-                            distributeIfNeeded=activation_details.get("distribute_if_needed"),
-                            deviceUuid=device_id,
-                            imageUuidList=[image_id] if image_id else [],
-                        )
+                        dict(legacy_image_payloads[image_name], deviceUuid=device_id)
                     )
                     payload_device_map.append((device_ip, image_name))
                     activated = True
@@ -6851,11 +7034,10 @@ class Swim(CatalystCenterBase):
                     payload=batch_payload,
                 )
                 self.log(
-                    "Processing activation batch {0} of {1} with {2} request(s): {3}".format(
+                    "Processing activation batch {0} of {1} with {2} request(s).".format(
                         batch_number,
                         activation_total_batches,
                         len(batch_payload),
-                        str(activation_params),
                     ),
                     "DEBUG",
                 )
