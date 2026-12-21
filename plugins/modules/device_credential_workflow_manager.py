@@ -108,9 +108,9 @@ options:
                 description: Credential Id. Use this
                   for updating the device credential.
                 type: str
-              name:
-                description: Name. Required for creating
-                  the credential.
+              description:
+                description: HTTPS Read credential description.
+                  Required when creating the credential.
                 type: str
               password:
                 description:
@@ -146,9 +146,9 @@ options:
                 description: Credential Id. Use this
                   for updating the device credential.
                 type: str
-              name:
-                description: Name. Required for creating
-                  the credential.
+              description:
+                description: HTTPS Write credential description.
+                  Required when creating the credential.
                 type: str
               password:
                 description:
