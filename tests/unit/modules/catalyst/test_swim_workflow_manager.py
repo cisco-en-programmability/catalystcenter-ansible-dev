@@ -14,7 +14,10 @@ from __future__ import absolute_import, division, print_function
 
 __metaclass__ = type
 
-from unittest.mock import patch
+from unittest.mock import Mock, call, patch
+
+from requests.exceptions import ReadTimeout
+
 from ansible_collections.cisco.catalystcenter.plugins.modules import (
     swim_workflow_manager,
 )
@@ -1165,6 +1168,437 @@ class TestswimWorkflowManager(TestCatalystModule):
             result.get("msg"),
             "Successfully activated: cat9k_iosxe.17.12.02.SPA.bin to 204.1.1.26",
         )
+        requests = self._get_legacy_activation_requests()
+        self.assertEqual(len(requests), 1)
+        self.assertNotIn("smuImageUuidList", requests[0]["payload"][0])
+
+    def _set_swim_config(self, version, config):
+        set_module_args(
+            {
+                "catalystcenter_version": version,
+                "catalystcenter_host": "192.0.2.1",
+                "catalystcenter_username": "admin",
+                "catalystcenter_password": "<password>",
+                "activation_batch_size": 3,
+                "config": config,
+            }
+        )
+        self.run_catalystcenter_init.side_effect = None
+        self.run_catalystcenter_init.return_value = None
+        self.run_catalystcenter_init.reset_mock()
+        self.run_catalystcenter_exec.reset_mock()
+
+    def _set_smu_activation_args(self, version, **activation_details):
+        self._set_swim_config(version, [{"image_activation_details": activation_details}])
+
+    def _mock_smu_activation_api(self, image_details, catalog=None):
+        catalog = catalog or {}
+
+        def exec_api(*, function, params, **kwargs):
+            if function == "get_software_image_details":
+                image = image_details.get(params["image_name"])
+                return {"response": [image] if image else []}
+            if function == "returns_list_of_software_images":
+                self.assertIs(params["imported"], True)
+                self.assertIn(params["name"], catalog)
+                return {"response": catalog[params["name"]]}
+            if function == "trigger_software_image_activation":
+                return {"response": {"taskId": "activation-task"}}
+            self.fail("Unexpected API call: {0}".format(function))
+
+        self.run_catalystcenter_exec.side_effect = exec_api
+
+    def _get_legacy_activation_requests(self):
+        return [
+            api_call.kwargs["params"]
+            for api_call in self.run_catalystcenter_exec.call_args_list
+            if api_call.kwargs["function"] == "trigger_software_image_activation"
+        ]
+
+    def test_smu_activation_single_and_bulk_payloads(self):
+        """Group each device's base image and maintenance packages in input order."""
+        base_image = "C9800-iosxe-wlc.17.12.05.SPA.bin"
+        apsp = "C9800-iosxe-wlc.17.12.05.CSCaa00001.APSP.bin"
+        smu = "C9800-iosxe-wlc.17.12.05.CSCaa00002.SPA.smu.bin"
+        psirt_smu = "C9800-iosxe-wlc.17.12.05.CSCaa00003.pkg"
+        add_ons = [apsp, smu, psirt_smu]
+        device_ips = {"device-1": "192.0.2.10", "device-2": "192.0.2.11"}
+        image_details = {
+            base_image: {"imageUuid": "base-image-uuid"},
+            apsp: {"imageUuid": "apsp-uuid", "imageType": "APSP"},
+            smu: {"imageUuid": "smu-uuid", "imageType": "SMU"},
+            psirt_smu: {"imageUuid": "psirt-smu-uuid", "imageType": "SUBPKG_SW"},
+        }
+        catalog = {
+            psirt_smu: [
+                {
+                    "id": "another-catalog-id",
+                    "imageType": "APSP",
+                    "name": psirt_smu + ".bak",
+                },
+                {"id": "catalog-id", "imageType": "PSIRT_SMU", "name": psirt_smu},
+            ]
+        }
+
+        for version in ("2.3.7.9", "2.3.7.10", "2.3.7.11", "2.3.7.12"):
+            for device_uuids in (["device-1"], list(device_ips)):
+                with self.subTest(version=version, device_count=len(device_uuids)):
+                    single_device = len(device_uuids) == 1
+                    target = {"device_ip_address": device_ips["device-1"]} if single_device else {}
+                    self._set_smu_activation_args(
+                        version,
+                        image_name=base_image,
+                        sub_package_images=add_ons + [apsp, psirt_smu],
+                        activate_lower_image_version=False,
+                        distribute_if_needed=True,
+                        device_upgrade_mode="install",
+                        force_activation=True,
+                        schedule_validate=False,
+                        **target,
+                    )
+                    self._mock_smu_activation_api(image_details, catalog)
+
+                    def get_device_ip(swim, device_uuid, configured_version=version):
+                        self.assertEqual(swim.get_ccc_version(), configured_version)
+                        return device_ips.get(device_uuid)
+
+                    with patch.multiple(
+                        swim_workflow_manager.Swim,
+                        get_device_id=lambda *_args: "device-1",
+                        get_device_uuids=Mock(return_value=device_uuids),
+                        get_device_ip_from_id=get_device_ip,
+                        get_task_details=lambda *_args: {
+                            "isError": False, "progress": "completed successfully"
+                        },
+                        poll_swim_task_status=lambda *_args: "success",
+                    ):
+                        self.execute_module(changed=True, failed=False)
+
+                    self.run_catalystcenter_init.assert_called_once()
+                    sdk_params = self.run_catalystcenter_init.call_args.kwargs["params"]
+                    self.assertEqual(sdk_params["catalystcenter_version"], "2.3.7.9")
+                    expected_payload = [
+                        {
+                            "activateLowerImageVersion": False,
+                            "deviceUpgradeMode": "install",
+                            "deviceUuid": device_uuid,
+                            "distributeIfNeeded": True,
+                            "imageUuidList": ["base-image-uuid"],
+                            "smuImageUuidList": ["apsp-uuid", "smu-uuid", "psirt-smu-uuid"],
+                        }
+                        for device_uuid in device_uuids
+                    ]
+                    self.assertEqual(
+                        self._get_legacy_activation_requests(),
+                        [{"schedule_validate": False, "payload": expected_payload}],
+                    )
+
+                    lookup_names = [
+                        api_call.kwargs["params"]["image_name"]
+                        for api_call in self.run_catalystcenter_exec.call_args_list
+                        if api_call.kwargs["function"] == "get_software_image_details"
+                    ]
+                    for add_on in add_ons:
+                        self.assertEqual(lookup_names.count(add_on), 1)
+                    catalog_params = [
+                        call.kwargs["params"]
+                        for call in self.run_catalystcenter_exec.call_args_list
+                        if call.kwargs["function"] == "returns_list_of_software_images"
+                    ]
+                    self.assertEqual(catalog_params, [{"imported": True, "name": psirt_smu}])
+
+    def test_smu_activation_deadline_stops_legacy_single_device_requests(self):
+        """Cap each task's polling time and stop before submitting the next image."""
+        base_image = "cat9k_iosxe.17.12.05.SPA.bin"
+        smu = "cat9k_iosxe.17.12.05.CSCaa00001.SPA.smu.bin"
+        device_ip = "192.0.2.10"
+        image_details = {
+            base_image: {"imageUuid": "base-image-uuid"},
+            smu: {"imageUuid": "smu-uuid", "imageType": "SMU"},
+            "first-package.pkg": {"imageUuid": "first-package-uuid", "imageType": "SUBPACKAGE"},
+            "next-package.pkg": {"imageUuid": "next-package-uuid", "imageType": "SUBPACKAGE"},
+        }
+        pending = [{"isError": False}, {"isError": False, "progress": None}]
+        completed = {"isError": False, "progress": "completed successfully"}
+
+        for version, base_activated in (("2.3.7.10", False), ("2.3.7.12", True)):
+            with self.subTest(version=version, base_activated=base_activated):
+                self._set_smu_activation_args(
+                    version,
+                    device_ip_address=device_ip,
+                    image_name=base_image,
+                    sub_package_images=[smu, "first-package.pkg", "next-package.pkg"],
+                    image_activation_timeout=35,
+                    force_activation=True,
+                )
+                self._mock_smu_activation_api(image_details)
+                base_statuses = [pending[0], completed] if base_activated else []
+                get_task_details = Mock(side_effect=base_statuses + pending)
+                monotonic = Mock(return_value=100)
+
+                def advance_clock(seconds, clock=monotonic):
+                    clock.return_value += seconds
+
+                with patch.multiple(
+                    swim_workflow_manager.Swim,
+                    get_device_id=Mock(return_value="device-1"),
+                    get_device_ip_from_id=Mock(return_value=device_ip),
+                    get_task_details=get_task_details,
+                ), patch.object(
+                    swim_workflow_manager.time, "monotonic", monotonic
+                ), patch.object(
+                    swim_workflow_manager.time, "sleep", side_effect=advance_clock
+                ) as sleep:
+                    result = self.execute_module(failed=True)
+
+                self.assertIs(result["changed"], base_activated)
+                self.assertIn("timed out", result["msg"].lower())
+                self.assertIn("may still be running", result["msg"])
+                self.assertEqual(result["response"]["timed_out"], [device_ip])
+                self.assertEqual(get_task_details.call_count, 4 if base_activated else 2)
+                self.assertEqual(
+                    sleep.call_args_list,
+                    ([call(30)] if base_activated else []) + [call(30), call(5)],
+                )
+                entries = [
+                    request["payload"][0] for request in self._get_legacy_activation_requests()
+                ]
+                self.assertEqual(entries[0]["smuImageUuidList"], ["smu-uuid"])
+                expected_image_ids = [["base-image-uuid"]]
+                if base_activated:
+                    expected_image_ids.append(["first-package-uuid"])
+                self.assertEqual([entry["imageUuidList"] for entry in entries], expected_image_ids)
+
+    def test_legacy_single_activation_rejects_malformed_task_status(self):
+        """Return a controlled failure if an activation task status is malformed."""
+        for details in (None, [], {"isError": False, "progress": 42}):
+            with self.subTest(details=details):
+                self._set_smu_activation_args(
+                    "2.3.7.10",
+                    device_ip_address="192.0.2.10",
+                    image_name="system.bin",
+                    force_activation=True,
+                )
+                self._mock_smu_activation_api({"system.bin": {"imageUuid": "base-image-uuid"}})
+                with patch.multiple(
+                    swim_workflow_manager.Swim,
+                    get_device_id=Mock(return_value="device-1"),
+                    get_device_ip_from_id=Mock(return_value="192.0.2.10"),
+                    get_task_details=Mock(side_effect=[details]),
+                ), patch.object(swim_workflow_manager.time, "sleep") as sleep:
+                    result = self.execute_module(failed=True)
+
+                self.assertIn("activation-task", result["msg"])
+                self.assertIn("invalid", result["msg"].lower())
+                self.assertFalse(result.get("changed", False))
+                sleep.assert_not_called()
+
+    def test_invalid_activation_timeout_fails_before_any_config_runs(self):
+        """Reject invalid timeouts before even the preceding valid config can run."""
+        valid_activation = {"device_ip_address": "192.0.2.10", "image_name": "system.bin"}
+        for version in ("2.3.7.12", "3.1.3.0"):
+            for timeout in (None, True, 0, -1, 2.5, "30"):
+                with self.subTest(version=version, timeout=timeout):
+                    self._set_swim_config(
+                        version,
+                        [
+                            {"image_activation_details": valid_activation},
+                            {
+                                "image_activation_details": dict(
+                                    valid_activation, image_activation_timeout=timeout
+                                )
+                            },
+                        ],
+                    )
+                    self.run_catalystcenter_exec.side_effect = AssertionError("Unexpected API call")
+
+                    result = self.execute_module(failed=True)
+
+                    self.assertIn(
+                        "config[2].image_activation_details.image_activation_timeout", result["msg"]
+                    )
+                    self.assertIn("must be a positive integer in seconds", result["msg"])
+                    self.assertFalse(result.get("changed", False))
+                    self.run_catalystcenter_exec.assert_not_called()
+
+    def test_invalid_activation_sub_packages_are_rejected_across_versions(self):
+        """Validate activation sub-package names on legacy and modern API paths."""
+        for version in ("2.3.7.6", "3.1.3.0"):
+            for sub_packages in ("patch.pkg", {"name": "patch.pkg"}, [1], [" "]):
+                with self.subTest(version=version, sub_packages=sub_packages):
+                    self._set_smu_activation_args(
+                        version,
+                        device_ip_address="192.0.2.10",
+                        image_name="system.bin",
+                        sub_package_images=sub_packages,
+                    )
+                    self.run_catalystcenter_exec.side_effect = AssertionError("Unexpected API call")
+
+                    result = self.execute_module(failed=True)
+
+                    self.assertIn(
+                        "config[1].image_activation_details.sub_package_images", result["msg"]
+                    )
+                    self.assertIn("must be a list of non-empty image names", result["msg"])
+                    self.assertFalse(result.get("changed", False))
+                    self.run_catalystcenter_exec.assert_not_called()
+
+    def test_apsp_activation_with_and_without_base_image(self):
+        """Group an APSP with a supplied base image on supported releases."""
+        base_image = "C9800-iosxe-wlc.17.12.05.SPA.bin"
+        apsp = "C9800-iosxe-wlc.17.12.05.CSCaa00001.APSP.bin"
+        for version, image_name, grouped in (
+            ("2.3.7.6", base_image, False),
+            ("2.3.7.12", None, False),
+            ("2.3.7.12", base_image, True),
+        ):
+            with self.subTest(version=version, image_name=image_name):
+                self._set_smu_activation_args(
+                    version,
+                    device_ip_address="192.0.2.10",
+                    image_name=image_name,
+                    sub_package_images=[apsp],
+                    force_activation=True,
+                )
+                self._mock_smu_activation_api(
+                    {
+                        base_image: {"imageUuid": "base-image-uuid"},
+                        apsp: {"imageUuid": "apsp-uuid", "imageType": "SUBPKG_SW"},
+                    },
+                    {apsp: [{"name": apsp, "imageType": "APSP"}]} if version == "2.3.7.12" else {},
+                )
+
+                with patch.multiple(
+                    swim_workflow_manager.Swim,
+                    get_device_id=lambda *_args: "device-1",
+                    get_device_ip_from_id=lambda *_args: "192.0.2.10",
+                    get_task_details=lambda *_args: {
+                        "isError": False, "progress": "completed successfully"
+                    },
+                ):
+                    self.execute_module(changed=True, failed=False)
+
+                entries = [
+                    entry for request in self._get_legacy_activation_requests()
+                    for entry in request["payload"]
+                ]
+                if grouped:
+                    self.assertEqual(len(entries), 1)
+                    self.assertEqual(entries[0]["imageUuidList"], ["base-image-uuid"])
+                    self.assertEqual(entries[0]["smuImageUuidList"], ["apsp-uuid"])
+                else:
+                    self.assertIn(["apsp-uuid"], [entry["imageUuidList"] for entry in entries])
+                    self.assertTrue(all("smuImageUuidList" not in entry for entry in entries))
+
+    def test_smu_activation_invalid_or_unresolved_input(self):
+        """Fail before activation on invalid input or an unresolved image."""
+        base_image = "cat9k_iosxe.17.12.05.SPA.bin"
+        available_smu = "cat9k_iosxe.17.12.05.CSCaa00001.SPA.smu.bin"
+        missing_image = "cat9k_iosxe.17.12.06.SPA.bin"
+        for image_name, sub_package_images, message in (
+            (base_image, available_smu, "sub_package_images"),
+            (base_image, [" "], "sub_package_images"),
+            (None, [available_smu], "image_name"),
+            (missing_image, [available_smu], missing_image),
+        ):
+            with self.subTest(image_name=image_name, sub_package_images=sub_package_images):
+                self._set_smu_activation_args(
+                    "2.3.7.9",
+                    device_ip_address="192.0.2.10",
+                    image_name=image_name,
+                    sub_package_images=sub_package_images,
+                    force_activation=True,
+                )
+                self._mock_smu_activation_api(
+                    {
+                        base_image: {"imageUuid": "base-image-uuid"},
+                        available_smu: {"imageUuid": "available-smu-uuid", "imageType": "SMU"},
+                    }
+                )
+
+                with patch.multiple(
+                    swim_workflow_manager.Swim,
+                    get_device_id=lambda *_args: "device-1",
+                    get_device_ip_from_id=lambda *_args: "192.0.2.10",
+                    get_task_details=lambda *_args: {
+                        "isError": False, "progress": "completed successfully"
+                    },
+                ):
+                    result = self.execute_module(changed=False, failed=True)
+
+                self.assertIn(message, result["msg"])
+                self.assertFalse(result.get("changed", False))
+                self.assertEqual(self._get_legacy_activation_requests(), [])
+
+    def test_smu_activation_distinguishes_lookup_failures_from_no_matches(self):
+        """Only an explicit empty response reports a missing SMU."""
+        base_image = "cat9k_iosxe.17.12.05.SPA.bin"
+        smu_image = "cat9k_iosxe.17.12.05.CSCaa00001.SPA.smu.bin"
+        private_detail = "internal diagnostic detail"
+        generic_image = {"response": [{"imageUuid": "smu-uuid", "imageType": "SUBPKG_SW"}]}
+        lookup_cases = (
+            ("api_error", Exception("HTTP 503: " + private_detail), None, "Failed to query"),
+            ("timeout", ReadTimeout(private_detail), None, "Failed to query"),
+            ("empty", {"response": []}, None, "was not found"),
+            ("missing_response", {}, None, "Invalid Image Repository response"),
+            ("duplicate", {"response": [{}, {}]}, None, "Multiple Image Repository matches"),
+            ("missing_uuid", {"response": [{}]}, None, "returned no UUID"),
+            (
+                "catalog_timeout", generic_image, ReadTimeout(private_detail),
+                "Failed to query the image catalog",
+            ),
+            (
+                "no_exact_catalog_match", generic_image,
+                {"response": [{"name": smu_image + ".bak", "imageType": "SMU"}]},
+                "Could not determine a unique image type",
+            ),
+        )
+
+        for case, legacy_outcome, catalog_outcome, expected_message in lookup_cases:
+            with self.subTest(case=case):
+                self._set_smu_activation_args(
+                    "2.3.7.9",
+                    device_ip_address="192.0.2.10",
+                    image_name=base_image,
+                    sub_package_images=[smu_image],
+                    force_activation=True,
+                )
+
+                def exec_api(
+                    *,
+                    function,
+                    params,
+                    legacy_response=legacy_outcome,
+                    catalog_response=catalog_outcome,
+                    **kwargs,
+                ):
+                    if function == "get_software_image_details":
+                        if params["image_name"] == base_image:
+                            return {"response": [{"imageUuid": "base-image-uuid"}]}
+                        self.assertEqual(params["image_name"], smu_image)
+                        outcome = legacy_response
+                    else:
+                        self.assertEqual(function, "returns_list_of_software_images")
+                        self.assertEqual(params, {"name": smu_image, "imported": True})
+                        outcome = catalog_response
+                    if isinstance(outcome, Exception):
+                        raise outcome
+                    return outcome
+
+                self.run_catalystcenter_exec.side_effect = exec_api
+                with patch.multiple(
+                    swim_workflow_manager.Swim,
+                    get_device_id=lambda *_args: "device-1",
+                    get_device_ip_from_id=lambda *_args: "192.0.2.10",
+                ):
+                    result = self.execute_module(changed=False, failed=True)
+
+                self.assertIn(expected_message, result["msg"])
+                self.assertIn(smu_image, result["msg"])
+                self.assertEqual("not found" in result["msg"], case == "empty")
+                self.assertNotIn(private_detail, result["msg"])
+                self.assertFalse(result.get("changed", False))
+                self.assertEqual(self._get_legacy_activation_requests(), [])
 
     def test_swim_workflow_manager_playbook_image_activation_device(self):
         """
