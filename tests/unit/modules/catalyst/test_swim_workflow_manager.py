@@ -14,7 +14,7 @@ from __future__ import absolute_import, division, print_function
 
 __metaclass__ = type
 
-from unittest.mock import Mock, patch
+from unittest.mock import Mock, call, patch
 
 from requests.exceptions import ReadTimeout
 
@@ -1172,7 +1172,7 @@ class TestswimWorkflowManager(TestCatalystModule):
         self.assertEqual(len(requests), 1)
         self.assertNotIn("smuImageUuidList", requests[0]["payload"][0])
 
-    def _set_smu_activation_args(self, version, **activation_details):
+    def _set_swim_config(self, version, config):
         set_module_args(
             {
                 "catalystcenter_version": version,
@@ -1180,13 +1180,16 @@ class TestswimWorkflowManager(TestCatalystModule):
                 "catalystcenter_username": "admin",
                 "catalystcenter_password": "<password>",
                 "activation_batch_size": 3,
-                "config": [{"image_activation_details": activation_details}],
+                "config": config,
             }
         )
         self.run_catalystcenter_init.side_effect = None
         self.run_catalystcenter_init.return_value = None
         self.run_catalystcenter_init.reset_mock()
         self.run_catalystcenter_exec.reset_mock()
+
+    def _set_smu_activation_args(self, version, **activation_details):
+        self._set_swim_config(version, [{"image_activation_details": activation_details}])
 
     def _mock_smu_activation_api(self, image_details, catalog=None):
         catalog = catalog or {}
@@ -1303,6 +1306,142 @@ class TestswimWorkflowManager(TestCatalystModule):
                         if call.kwargs["function"] == "returns_list_of_software_images"
                     ]
                     self.assertEqual(catalog_params, [{"imported": True, "name": psirt_smu}])
+
+    def test_smu_activation_deadline_stops_legacy_single_device_requests(self):
+        """Cap each task's polling time and stop before submitting the next image."""
+        base_image = "cat9k_iosxe.17.12.05.SPA.bin"
+        smu = "cat9k_iosxe.17.12.05.CSCaa00001.SPA.smu.bin"
+        device_ip = "192.0.2.10"
+        image_details = {
+            base_image: {"imageUuid": "base-image-uuid"},
+            smu: {"imageUuid": "smu-uuid", "imageType": "SMU"},
+            "first-package.pkg": {"imageUuid": "first-package-uuid", "imageType": "SUBPACKAGE"},
+            "next-package.pkg": {"imageUuid": "next-package-uuid", "imageType": "SUBPACKAGE"},
+        }
+        pending = [{"isError": False}, {"isError": False, "progress": None}]
+        completed = {"isError": False, "progress": "completed successfully"}
+
+        for version, base_activated in (("2.3.7.10", False), ("2.3.7.12", True)):
+            with self.subTest(version=version, base_activated=base_activated):
+                self._set_smu_activation_args(
+                    version,
+                    device_ip_address=device_ip,
+                    image_name=base_image,
+                    sub_package_images=[smu, "first-package.pkg", "next-package.pkg"],
+                    image_activation_timeout=35,
+                    force_activation=True,
+                )
+                self._mock_smu_activation_api(image_details)
+                base_statuses = [pending[0], completed] if base_activated else []
+                get_task_details = Mock(side_effect=base_statuses + pending)
+                monotonic = Mock(return_value=100)
+
+                def advance_clock(seconds, clock=monotonic):
+                    clock.return_value += seconds
+
+                with patch.multiple(
+                    swim_workflow_manager.Swim,
+                    get_device_id=Mock(return_value="device-1"),
+                    get_device_ip_from_id=Mock(return_value=device_ip),
+                    get_task_details=get_task_details,
+                ), patch.object(
+                    swim_workflow_manager.time, "monotonic", monotonic
+                ), patch.object(
+                    swim_workflow_manager.time, "sleep", side_effect=advance_clock
+                ) as sleep:
+                    result = self.execute_module(failed=True)
+
+                self.assertIs(result["changed"], base_activated)
+                self.assertIn("timed out", result["msg"].lower())
+                self.assertIn("may still be running", result["msg"])
+                self.assertEqual(result["response"]["timed_out"], [device_ip])
+                self.assertEqual(get_task_details.call_count, 4 if base_activated else 2)
+                self.assertEqual(
+                    sleep.call_args_list,
+                    ([call(30)] if base_activated else []) + [call(30), call(5)],
+                )
+                entries = [
+                    request["payload"][0] for request in self._get_legacy_activation_requests()
+                ]
+                self.assertEqual(entries[0]["smuImageUuidList"], ["smu-uuid"])
+                expected_image_ids = [["base-image-uuid"]]
+                if base_activated:
+                    expected_image_ids.append(["first-package-uuid"])
+                self.assertEqual([entry["imageUuidList"] for entry in entries], expected_image_ids)
+
+    def test_legacy_single_activation_rejects_malformed_task_status(self):
+        """Return a controlled failure if an activation task status is malformed."""
+        for details in (None, [], {"isError": False, "progress": 42}):
+            with self.subTest(details=details):
+                self._set_smu_activation_args(
+                    "2.3.7.10",
+                    device_ip_address="192.0.2.10",
+                    image_name="system.bin",
+                    force_activation=True,
+                )
+                self._mock_smu_activation_api({"system.bin": {"imageUuid": "base-image-uuid"}})
+                with patch.multiple(
+                    swim_workflow_manager.Swim,
+                    get_device_id=Mock(return_value="device-1"),
+                    get_device_ip_from_id=Mock(return_value="192.0.2.10"),
+                    get_task_details=Mock(side_effect=[details]),
+                ), patch.object(swim_workflow_manager.time, "sleep") as sleep:
+                    result = self.execute_module(failed=True)
+
+                self.assertIn("activation-task", result["msg"])
+                self.assertIn("invalid", result["msg"].lower())
+                self.assertFalse(result.get("changed", False))
+                sleep.assert_not_called()
+
+    def test_invalid_activation_timeout_fails_before_any_config_runs(self):
+        """Reject invalid timeouts before even the preceding valid config can run."""
+        valid_activation = {"device_ip_address": "192.0.2.10", "image_name": "system.bin"}
+        for version in ("2.3.7.12", "3.1.3.0"):
+            for timeout in (None, True, 0, -1, 2.5, "30"):
+                with self.subTest(version=version, timeout=timeout):
+                    self._set_swim_config(
+                        version,
+                        [
+                            {"image_activation_details": valid_activation},
+                            {
+                                "image_activation_details": dict(
+                                    valid_activation, image_activation_timeout=timeout
+                                )
+                            },
+                        ],
+                    )
+                    self.run_catalystcenter_exec.side_effect = AssertionError("Unexpected API call")
+
+                    result = self.execute_module(failed=True)
+
+                    self.assertIn(
+                        "config[2].image_activation_details.image_activation_timeout", result["msg"]
+                    )
+                    self.assertIn("must be a positive integer in seconds", result["msg"])
+                    self.assertFalse(result.get("changed", False))
+                    self.run_catalystcenter_exec.assert_not_called()
+
+    def test_invalid_activation_sub_packages_are_rejected_across_versions(self):
+        """Validate activation sub-package names on legacy and modern API paths."""
+        for version in ("2.3.7.6", "3.1.3.0"):
+            for sub_packages in ("patch.pkg", {"name": "patch.pkg"}, [1], [" "]):
+                with self.subTest(version=version, sub_packages=sub_packages):
+                    self._set_smu_activation_args(
+                        version,
+                        device_ip_address="192.0.2.10",
+                        image_name="system.bin",
+                        sub_package_images=sub_packages,
+                    )
+                    self.run_catalystcenter_exec.side_effect = AssertionError("Unexpected API call")
+
+                    result = self.execute_module(failed=True)
+
+                    self.assertIn(
+                        "config[1].image_activation_details.sub_package_images", result["msg"]
+                    )
+                    self.assertIn("must be a list of non-empty image names", result["msg"])
+                    self.assertFalse(result.get("changed", False))
+                    self.run_catalystcenter_exec.assert_not_called()
 
     def test_apsp_activation_with_and_without_base_image(self):
         """Group an APSP with a supplied base image on supported releases."""

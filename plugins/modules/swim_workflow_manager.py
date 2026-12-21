@@ -716,9 +716,10 @@ options:
             type: str
           image_activation_timeout:
             description: |
-              Timeout duration in seconds for image activation API operations.
-              Controls how long the system waits for image activation processes to complete
-              before timing out, including device reboot and startup verification.
+              Maximum time in seconds to monitor an image activation task.
+              Specify a positive integer. An in-flight status request uses
+              the SDK request timeout. Catalyst Center may continue running
+              the activation task after the module stops monitoring it.
 
               Operation phases covered by this timeout:
               - Image validation and preparation for activation
@@ -747,8 +748,8 @@ options:
               Note: If not set, this timeout defaults to 3600 seconds and applies to image
               activation operations only.
 
-              type: int
-              default: 3600
+            type: int
+            default: 3600
 
           device_family_name:
             description: Specify the name of the device
@@ -866,13 +867,18 @@ options:
             type: str
           sub_package_images:
             description:
-              - Names of imported SWIM sub-package images to activate.
+              - List of non-empty filenames for imported SWIM sub-packages.
               - On Catalyst Center 2.3.7.9, 2.3.7.10, 2.3.7.11, and 2.3.7.12,
                 specify C(image_name) to activate the base image and any SMU,
                 PSIRT SMU, and APSP packages together in one request.
               - SMU and PSIRT SMU packages require C(image_name).
-              - Set C(force_activation) to C(true) to apply an SMU to a device
-                that reports its base image as compliant.
+              - On these releases, a generic Image Repository package type
+                triggers an exact filename lookup in the imported image catalog.
+                This requires read access to C(GET /dna/intent/api/v1/images).
+              - The golden-image compliance check can skip the grouped request.
+                A successful skip leaves the requested package state unverified.
+                Verify installed packages before setting C(force_activation) to
+                C(true) to submit activation for a skipped device.
               - To activate an APSP, include its imported filename and target
                 the compatible wireless LAN controller.
             type: list
@@ -974,13 +980,10 @@ notes:
     devices the controller already reports as compliant. These flags bypass the
     compliance check for the requested image.
   - Set C(image_distribution_timeout) and C(image_activation_timeout) (both in
-    seconds) large enough to cover the full operation, otherwise the module can
-    time out and interrupt an upgrade that is still progressing on the
-    controller, reporting a failure for what is actually a slow but successful
-    operation. The actual duration depends on factors outside the module's
-    control - the resources Cisco Catalyst Center currently has available, image
-    size, network throughput, and the number and type of devices - so no exact
-    value can be guaranteed. Prefer a generously higher value for smoother,
+    seconds) large enough to cover the full operation. Catalyst Center may
+    continue running a task after the module reports a timeout. The actual
+    duration depends on Catalyst Center resources, image size, network
+    throughput, and the number and type of devices. Prefer a higher value for
     uninterrupted runs (for example, raise it further for large images, slow
     links, or many/complex devices). If not set, each timeout defaults to 3600
     seconds.
@@ -1586,6 +1589,7 @@ class Swim(CatalystCenterBase):
     """Class containing member attributes for Swim workflow_manager module"""
 
     BULK_REQUEST_LIMIT = 500
+    DEFAULT_ACTIVATION_TIMEOUT = 3600
     SMU_ACTIVATION_VERSIONS = ("2.3.7.9", "2.3.7.10", "2.3.7.11", "2.3.7.12")
     SMU_IMAGE_TYPES = ("SMU", "PSIRT_SMU")
     IMAGE_CATALOG_TYPES = SMU_IMAGE_TYPES + (
@@ -1654,34 +1658,41 @@ class Swim(CatalystCenterBase):
             self.status = "failed"
             return self
 
-        if self.get_ccc_version() in self.SMU_ACTIVATION_VERSIONS:
-            for index, config in enumerate(valid_temp, start=1):
-                activation_details = config.get("image_activation_details") or {}
-                sub_package_images = activation_details.get("sub_package_images")
-                if sub_package_images is None:
-                    continue
+        groups_maintenance = self.get_ccc_version() in self.SMU_ACTIVATION_VERSIONS
+        for index, config in enumerate(valid_temp, start=1):
+            activation_details = config.get("image_activation_details") or {}
+            activation_path = "config[{0}].image_activation_details".format(index)
+            timeout = activation_details.get(
+                "image_activation_timeout", self.DEFAULT_ACTIVATION_TIMEOUT
+            )
+            if not isinstance(timeout, int) or isinstance(timeout, bool) or timeout <= 0:
+                self.msg = (
+                    "{0}.image_activation_timeout must be a positive integer in seconds."
+                ).format(activation_path)
+                return self.set_operation_result("failed", False, self.msg, "ERROR")
 
-                field_path = "config[{0}].image_activation_details.sub_package_images".format(index)
-                self.log(
-                    "Validating {0} (input type: {1}).".format(
-                        field_path, type(sub_package_images).__name__
-                    ),
-                    "DEBUG",
-                )
-                if not isinstance(sub_package_images, list) or any(
-                    not isinstance(name, str) or not name.strip() for name in sub_package_images
-                ):
-                    self.msg = "{0} must be a list of non-empty image names.".format(field_path)
-                    return self.set_operation_result("failed", False, self.msg, "ERROR")
+            sub_package_images = activation_details.get("sub_package_images")
+            if sub_package_images is None:
+                continue
 
-                image_name = activation_details.get("image_name")
-                if (
-                    sub_package_images
-                    and image_name is not None
-                    and not isinstance(image_name, str)
-                ):
-                    self.msg = "The base image_name for {0} must be a string.".format(field_path)
-                    return self.set_operation_result("failed", False, self.msg, "ERROR")
+            field_path = "{0}.sub_package_images".format(activation_path)
+            if not isinstance(sub_package_images, list) or any(
+                not isinstance(name, str) or not name.strip() for name in sub_package_images
+            ):
+                self.msg = "{0} must be a list of non-empty image names.".format(field_path)
+                return self.set_operation_result("failed", False, self.msg, "ERROR")
+            self.log(
+                "Validated {0} ({1} image names).".format(field_path, len(sub_package_images)),
+                "DEBUG",
+            )
+
+            image_name = activation_details.get("image_name")
+            if (
+                groups_maintenance and sub_package_images
+                and image_name is not None and not isinstance(image_name, str)
+            ):
+                self.msg = "The base image_name for {0} must be a string.".format(field_path)
+                return self.set_operation_result("failed", False, self.msg, "ERROR")
 
         self.validated_config = valid_temp
         self.msg = "Successfully validated playbook config params: {0}".format(
@@ -6543,6 +6554,35 @@ class Swim(CatalystCenterBase):
                 "failed", False, self.msg, "ERROR"
             ).check_return_status()
 
+    def _poll_legacy_activation_task(self, task_id):
+        """Return the outcome and any error progress for a legacy activation task."""
+        deadline = time.monotonic() + self.max_timeout
+        while time.monotonic() < deadline:
+            task_details = self.get_task_details(task_id)
+            if not isinstance(task_details, dict):
+                return "invalid", None
+
+            progress = task_details.get("progress")
+            if task_details.get("isError"):
+                return "failed", progress if isinstance(progress, str) else None
+            if progress is not None and not isinstance(progress, str):
+                return "invalid", None
+            if progress and "completed successfully" in progress:
+                return "success", None
+
+            remaining = deadline - time.monotonic()
+            if remaining > 0:
+                wait = min(self.activation_poll_interval, remaining)
+                self.log(
+                    "Activation task {0!r} still in progress. Polling again in {1:.2f}s.".format(
+                        task_id, wait
+                    ),
+                    "DEBUG",
+                )
+                time.sleep(wait)
+
+        return "timeout", None
+
     def get_diff_activation(self):
         """
         Get image activation parameters from the playbook and trigger image activation.
@@ -6569,7 +6609,9 @@ class Swim(CatalystCenterBase):
         device_role = activation_details.get("device_role", "ALL")
         device_series_name = activation_details.get("device_series_name")
         device_tag = activation_details.get("device_tag")
-        self.max_timeout = activation_details.get("image_activation_timeout", 3600)
+        self.max_timeout = activation_details.get(
+            "image_activation_timeout", self.DEFAULT_ACTIVATION_TIMEOUT
+        )
         self.activation_poll_interval = self.get_validated_poll_interval(
             "activation_poll_interval",
             "image activation",
@@ -6785,9 +6827,9 @@ class Swim(CatalystCenterBase):
                         params=activation_params,
                     )
 
-                    self.log("Received API response from 'trigger_software_image_activation': {0}".format(str(response)), "DEBUG")
-
-                    if not response or "response" not in response or "taskId" not in response["response"]:
+                    task = response.get("response") if isinstance(response, dict) else None
+                    task_id = task.get("taskId") if isinstance(task, dict) else None
+                    if not task_id:
                         failed_msg = "Failed to initiate activation for image '{0}' (ID: {1}) on device with IP {2}.".format(
                             image_name, image_id, self.get_device_ip_from_id(self.have.get("activation_device_id"))
                         )
@@ -6796,38 +6838,45 @@ class Swim(CatalystCenterBase):
                         self.log(failed_msg, "ERROR")
                         continue
 
-                    task_id = response["response"]["taskId"]
                     self.log("Tracking activation task with Task ID: {0}".format(task_id), "INFO")
+                    task_status, progress = self._poll_legacy_activation_task(task_id)
 
-                    while True:
-                        task_details = self.get_task_details(task_id)
+                    if task_status == "success":
+                        success_msg = "'{0}' (ID: {1})".format(image_name, image_id)
+                        success_msg_parts.append(success_msg)
+                        success_activation_list.append(image_name)
+                        self.log("Image {0} activation success.".format(success_msg), "INFO")
+                        continue
 
-                        if not task_details.get("isError") and "completed successfully" in task_details.get("progress"):
-                            success_msg = "'{0}' (ID: {1})".format(image_name, image_id)
-                            success_msg_parts.append(success_msg)
-                            success_activation_list.append(image_name)
-                            self.log("Image '{0}' (ID: {1}) activation success.".format(image_name, image_id), "INFO")
-                            break
+                    if task_status == "failed":
+                        failed_msg = (
+                            "Activation of image '{0}' (ID: {1}) to the device with IP {2} "
+                            "has failed. Error: {3}"
+                        ).format(image_name, image_id, device_ip, progress or "Unknown error")
+                        failed_msg_parts.append(failed_msg)
+                        failed_activation_list.append(image_name)
+                        self.log(failed_msg, "ERROR")
+                        continue
 
-                        if task_details.get("isError"):
-                            failed_msg = "Activation of image '{0}' (ID: {1}) to the device with IP {2} has failed. Error: {3}".format(
-                                image_name,
-                                image_id,
-                                self.get_device_ip_from_id(self.have.get("activation_device_id")),
-                                task_details.get("progress", "Unknown error"),
-                            )
-                            failed_msg_parts.append(failed_msg)
-                            failed_activation_list.append(image_name)
-                            self.log(failed_msg, "ERROR")
-                            break
+                    # Without a terminal status, another activation could overlap this task.
+                    if task_status == "timeout":
+                        self.msg = (
+                            "Activation task {0!r} for image {1!r} timed out after {2}s "
+                            "and may still be running on Catalyst Center."
+                        ).format(task_id, image_name, self.max_timeout)
+                        failed_devices = {}
+                        timed_out_devices = [elg_device_ip]
+                    else:
+                        self.msg = "Invalid status response for activation task {0!r}.".format(task_id)
+                        failed_devices = {elg_device_ip: self.msg}
+                        timed_out_devices = []
 
-                        self.log(
-                            "Activation task '{0}' still in progress; next poll in {1} seconds.".format(
-                                task_id, self.activation_poll_interval
-                            ),
-                            "DEBUG",
-                        )
-                        time.sleep(self.activation_poll_interval)
+                    changed = bool(success_activation_list or self.result.get("changed"))
+                    activation_response = self.build_swim_operation_response(
+                        "activate", [], failed_devices, timed_out_devices, [], self.msg
+                    )
+                    self.set_operation_result("failed", changed, self.msg, "ERROR", activation_response)
+                    self.module.fail_json(msg=self.msg, response=activation_response, changed=changed)
 
             # NEW FLOW (for Catalyst Center >= 3.1.3.0)
             else:
