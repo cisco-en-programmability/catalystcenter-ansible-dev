@@ -2055,7 +2055,7 @@ options:
                 the AP's capabilities and deployment
                 requirements.
             type: list
-            elements: int
+            elements: float
             choices: [2.4, 5, 6]
           radio_bands_2_4ghz_settings:
             description:
