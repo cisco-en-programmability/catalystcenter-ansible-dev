@@ -221,6 +221,52 @@ class TestCatalystCenterCredentialWorkflow(TestCatalystModule):
             "Global Credential Created Successfully",
         )
 
+    def test_snmpv3_authnopriv_creation(self):
+        auth_password = "TEST-ONLY-AUTH-PASSWORD"
+        set_module_args(
+            dict(
+                catalystcenter_host="192.0.2.1",
+                catalystcenter_username="test-user",
+                catalystcenter_password="TEST-ONLY-CONTROLLER-PASSWORD",
+                catalystcenter_version="2.3.5.3",
+                state="merged",
+                config=[
+                    {
+                        "global_credential_details": {
+                            "snmp_v3": [
+                                {
+                                    "description": "Test SNMPv3 credential",
+                                    "username": "test-snmp-user",
+                                    "snmp_mode": "AUTHNOPRIV",
+                                    "auth_type": "SHA",
+                                    "auth_password": auth_password,
+                                }
+                            ]
+                        }
+                    }
+                ],
+            )
+        )
+
+        self.execute_module(changed=True, failed=False)
+
+        self.run_catalystcenter_exec.assert_any_call(
+            family="discovery",
+            function="create_global_credentials",
+            op_modifies=True,
+            params={
+                "snmpV3": [
+                    {
+                        "description": "Test SNMPv3 credential",
+                        "username": "test-snmp-user",
+                        "snmpMode": "AUTHNOPRIV",
+                        "authType": "SHA",
+                        "authPassword": auth_password,
+                    }
+                ]
+            },
+        )
+
     def test_device_credentials_workflow_manager_deletion(self):
         """
         Test case for device credential workflow manager when deleting a device credential.

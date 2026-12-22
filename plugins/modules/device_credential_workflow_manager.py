@@ -2222,20 +2222,17 @@ class DeviceCredential(CatalystCenterBase):
                             )
                             self.status = "failed"
                             return self
-                    if item.get("snmp_mode"):
-                        create_credential[create_snmpv3_ptr].update(
-                            {"snmpMode": item.get("snmp_mode")}
+                    snmp_mode = item.get("snmp_mode") or "AUTHPRIV"
+                    if snmp_mode not in ("AUTHPRIV", "AUTHNOPRIV", "NOAUTHNOPRIV"):
+                        self.msg = (
+                            "snmp_mode in snmpV3 is not "
+                            "['AUTHPRIV', 'AUTHNOPRIV', 'NOAUTHNOPRIV']"
                         )
-                    else:
-                        create_credential[create_snmpv3_ptr].update(
-                            {"snmpMode": "AUTHPRIV"}
-                        )
-                    if (
-                        create_credential[create_snmpv3_ptr].get("snmpMode")
-                        == "AUTHNOPRIV"
-                        or create_credential[create_snmpv3_ptr].get("snmpMode")
-                        == "AUTHPRIV"
-                    ):
+                        self.status = "failed"
+                        return self
+                    create_credential[create_snmpv3_ptr]["snmpMode"] = snmp_mode
+
+                    if snmp_mode in ("AUTHPRIV", "AUTHNOPRIV"):
                         auths = ["auth_password", "auth_type"]
                         keys = {
                             "auth_password": "authPassword",
@@ -2258,16 +2255,9 @@ class DeviceCredential(CatalystCenterBase):
                             self.msg = "auth_password length should be greater than 8"
                             self.status = "failed"
                             return self
-                        self.log(
-                            "snmp_mode: {0}".format(
-                                create_credential[create_snmpv3_ptr].get("snmpMode")
-                            ),
-                            "DEBUG",
-                        )
-                    if (
-                        create_credential[create_snmpv3_ptr].get("snmpMode")
-                        == "AUTHPRIV"
-                    ):
+                        self.log("snmp_mode: {0}".format(snmp_mode), "DEBUG")
+
+                    if snmp_mode == "AUTHPRIV":
                         privs = ["privacy_password", "privacy_type"]
                         key = {
                             "privacy_password": "privacyPassword",
@@ -2290,13 +2280,6 @@ class DeviceCredential(CatalystCenterBase):
                             self.msg = "privacy_password should be greater than 8"
                             self.status = "failed"
                             return self
-                    elif (
-                        create_credential[create_snmpv3_ptr].get("snmpMode")
-                        != "NOAUTHNOPRIV"
-                    ):
-                        self.msg = "snmp_mode in snmpV3 is not ['AUTHPRIV', 'AUTHNOPRIV', 'NOAUTHNOPRIV']"
-                        self.status = "failed"
-                        return self
                     create_snmpv3_ptr = create_snmpv3_ptr + 1
                 else:
                     if want.get("want_update").get("snmpV3") is None:
