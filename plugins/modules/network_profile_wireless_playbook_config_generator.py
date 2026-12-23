@@ -2117,8 +2117,8 @@ class NetworkProfileWirelessPlaybookGenerator(
         Generates YAML configuration file for network wireless profile config generator.
 
         This function orchestrates complete YAML playbook generation by determining
-        output file path (user-provided or auto-generated), processing auto-discovery
-        mode flags to override filters for complete infrastructure extraction,
+        output file path (user-provided or auto-generated), selecting auto-discovery
+        or targeted extraction based on the supplied filters,
         collecting profile configurations with CLI templates and site assignments,
         parsing profile components (SSIDs, AP zones, feature templates, additional
         interfaces) for each profile, aggregating configurations into unified structure,
@@ -2152,8 +2152,7 @@ class NetworkProfileWirelessPlaybookGenerator(
             "DEBUG",
         )
 
-        # Check if generate_all_configurations mode is enabled
-        global_filters = yaml_config_generator.get("global_filters", False)
+        global_filters = yaml_config_generator.get("global_filters")
         if not global_filters:
             self.log(
                 "Auto-discovery mode enabled to generate all configurations. Will "
@@ -2208,9 +2207,6 @@ class NetworkProfileWirelessPlaybookGenerator(
         )
         file_mode = self.params.get("file_mode", "overwrite")
 
-        self.log("Initializing filter dictionaries", "DEBUG")
-        # Set empty filters to retrieve everything
-        global_filters = {}
         final_list = []
         if not global_filters:
             self.log(
@@ -2432,56 +2428,12 @@ class NetworkProfileWirelessPlaybookGenerator(
                 "INFO",
             )
         else:
-            # we get ALL configurations
-            self.log(
-                "Targeted extraction mode: Extracting global_filters from "
-                "yaml_config_generator parameters for filter-based profile retrieval.",
-                "DEBUG",
-            )
-            if yaml_config_generator.get("global_filters"):
-                self.log(
-                    "Warning: global_filters "
-                    "provided. This is expected for targeted extraction. Filters will be "
-                    "applied to retrieve matching profiles.",
-                    "DEBUG",
-                )
-
-            # Use provided filters or default to empty
-            global_filters = yaml_config_generator.get("global_filters") or {}
-            if global_filters:
-                self.log(
-                    f"Global filters provided: {global_filters}. Calling process_global_filters() to "
-                    "apply hierarchical filter matching (profile names > Day-N templates "
-                    "> sites > SSIDs > AP zones > feature templates > additional "
-                    "interfaces).",
-                    "DEBUG",
-                )
-                final_list = self.process_global_filters(global_filters)
-
-                if final_list:
-                    self.log(
-                        f"Filter-based profile collection completed. Retrieved {len(final_list)} "
-                        "matching profile configuration(s) from global filters.",
-                        "INFO",
-                    )
-                else:
-                    self.log(
-                        f"No profiles matched provided global filters: {global_filters}. Verify filter "
-                        "values match existing Catalyst Center configurations.",
-                        "WARNING",
-                    )
-            else:
-                self.log(
-                    "No global_filters provided in targeted extraction mode. No profiles "
-                    "will be collected. Verify configuration includes either "
-                    "generate all configuration or global_filters.",
-                    "WARNING",
-                )
+            final_list = self.process_global_filters(global_filters)
 
         if not final_list:
             self.log(
                 f"No configurations retrieved after processing. "
-                f"Global filters provided: {bool(yaml_config_generator.get('global_filters'))}. "
+                f"Global filters provided: {bool(global_filters)}. "
                 "All filters may have excluded available "
                 "profiles or no profiles exist in Catalyst Center.",
                 "WARNING",
@@ -2532,9 +2484,8 @@ class NetworkProfileWirelessPlaybookGenerator(
 
             self.log(
                 "YAML configuration generation completed successfully. Summary - "
-                f"File: {file_path}, Profiles: {len(final_list)}, "
-                "Auto-discovery: generate all configurations. Operation result set "
-                "to 'success'.",
+                f"File: {file_path}, Profiles: {len(final_list)}. "
+                "Operation result set to 'success'.",
                 "INFO",
             )
         else:

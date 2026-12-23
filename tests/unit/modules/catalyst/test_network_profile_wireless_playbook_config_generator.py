@@ -25,7 +25,12 @@
 from __future__ import absolute_import, division, print_function
 
 __metaclass__ = type
+from pathlib import Path
+from tempfile import TemporaryDirectory
 from unittest.mock import patch, mock_open
+
+import yaml
+
 from ansible_collections.cisco.catalystcenter.plugins.modules import (
     network_profile_wireless_playbook_config_generator,
 )
@@ -71,22 +76,7 @@ class TestNetworkProfileWirelessPlaybookConfigGenerator(TestCatalystModule):
         """
         Load fixtures for network profile wireless playbook config generator tests.
         """
-        if "generate_all_configurations" in self._testMethodName:
-            self.run_catalystcenter_exec.side_effect = [
-                self.test_data.get("all_wireless_profiles"),
-                self.test_data.get("each_wireless_profile_info1"),
-                self.test_data.get("each_wireless_profile_info2"),
-                self.test_data.get("cli_template_empty_response"),
-                self.test_data.get("cli_template_empty_response"),
-                self.test_data.get("cli_template_response"),
-                self.test_data.get("get_site_list_for_profile1"),
-                self.test_data.get("get_site_all"),
-                self.test_data.get("dot11be_profile_response1"),
-                self.test_data.get("dot11be_profile_response1"),
-                self.test_data.get("get_interface_details1"),
-                self.test_data.get("get_interface_details2"),
-            ]
-        elif "generate_global_filter" in self._testMethodName:
+        if "generate_global_filter" in self._testMethodName:
             self.run_catalystcenter_exec.side_effect = [
                 self.test_data.get("all_wireless_profiles"),
                 self.test_data.get("each_wireless_profile_info2"),
@@ -98,22 +88,7 @@ class TestNetworkProfileWirelessPlaybookConfigGenerator(TestCatalystModule):
                 self.test_data.get("get_interface_details1"),
                 self.test_data.get("get_interface_details2"),
             ]
-        elif "generate_filter_template_base" in self._testMethodName:
-            self.run_catalystcenter_exec.side_effect = [
-                self.test_data.get("all_wireless_profiles"),
-                self.test_data.get("each_wireless_profile_info1"),
-                self.test_data.get("each_wireless_profile_info2"),
-                self.test_data.get("cli_template_empty_response"),
-                self.test_data.get("cli_template_empty_response"),
-                self.test_data.get("cli_template_response"),
-                self.test_data.get("get_site_list_for_profile1"),
-                self.test_data.get("get_site_all"),
-                self.test_data.get("dot11be_profile_response1"),
-                self.test_data.get("dot11be_profile_response1"),
-                self.test_data.get("get_interface_details1"),
-                self.test_data.get("get_interface_details2"),
-            ]
-        elif "generate_filter_site_base" in self._testMethodName:
+        else:
             self.run_catalystcenter_exec.side_effect = [
                 self.test_data.get("all_wireless_profiles"),
                 self.test_data.get("each_wireless_profile_info1"),
@@ -129,34 +104,43 @@ class TestNetworkProfileWirelessPlaybookConfigGenerator(TestCatalystModule):
                 self.test_data.get("get_interface_details2"),
             ]
 
-    @patch("builtins.open", new_callable=mock_open)
-    @patch("os.path.exists")
-    def test_network_wireless_profile_generate_all_configurations(
-        self, mock_exists, mock_file
+    def _assert_gathered_profiles(
+        self, expected_profile_names, config=None, version="3.1.3.0"
     ):
-        """
-        Test case for network wireless profile config generator when generating all profiles.
-        This test case checks the behavior when generate_all_configurations is set to True,
-        which should retrieve all wireless profile with Day N template and Feature template
-        and generate a complete YAML playbook profile file.
-        """
-        mock_exists.return_value = True
-
-        set_module_args(
-            dict(
-                catalystcenter_host="1.1.1.1",
-                catalystcenter_username="dummy",
-                catalystcenter_password="dummy",
-                catalystcenter_version="2.3.7.9",
-                catalystcenter_log=True,
+        with TemporaryDirectory() as output_dir:
+            output_path = Path(output_dir) / "wireless_profiles.yml"
+            module_args = dict(
+                catalystcenter_host="192.0.2.1",
+                catalystcenter_username="<username>",
+                catalystcenter_password="<password>",
+                catalystcenter_version=version,
                 state="gathered",
-                file_path="/tmp/test_demo.yaml",
+                file_path=str(output_path),
                 file_mode="overwrite",
             )
+            if config is not None:
+                module_args["config"] = config
+            set_module_args(module_args)
+
+            result = self.execute_module(changed=bool(expected_profile_names))
+            if not expected_profile_names:
+                self.assertIn("No configurations or components", str(result.get("msg")))
+                self.assertFalse(output_path.exists())
+                return
+
+            self.assertIn(
+                "YAML config generation Task succeeded", str(result.get("msg"))
+            )
+            playbook = yaml.safe_load(output_path.read_text(encoding="utf-8"))
+            self.assertCountEqual(
+                [profile["profile_name"] for profile in playbook["config"]],
+                expected_profile_names,
+            )
+
+    def test_network_wireless_profile_generate_all_configurations(self):
+        self._assert_gathered_profiles(
+            ["profile-SSIDOpenIndia", "Campus_Wireless_Profile"], version="2.3.7.9"
         )
-        result = self.execute_module(changed=True, failed=False)
-        self.maxDiff = None
-        self.assertIn("YAML config generation Task succeeded", str(result.get("msg")))
 
     @patch("builtins.open", new_callable=mock_open)
     @patch("os.path.exists")
@@ -216,31 +200,23 @@ class TestNetworkProfileWirelessPlaybookConfigGenerator(TestCatalystModule):
         result = self.execute_module(changed=True, failed=False)
         self.assertIn("YAML config generation Task succeeded", str(result.get("msg")))
 
-    @patch("builtins.open", new_callable=mock_open)
-    @patch("os.path.exists")
-    def test_network_wireless_profile_generate_filter_site_base(
-        self, mock_exists, mock_file
-    ):
-        """
-        Test case for network wireless profile config generator when global filter profiles.
-        This test case checks the behavior when generate_all_configurations is set to True,
-        which should retrieve all wireless profile with Day N template and Feature template
-        and generate a complete YAML playbook profile file.
-        """
-        mock_exists.return_value = True
-
-        set_module_args(
-            dict(
-                catalystcenter_host="1.1.1.1",
-                catalystcenter_username="dummy",
-                catalystcenter_password="dummy",
-                catalystcenter_version="3.1.3.0",
-                catalystcenter_log=True,
-                state="gathered",
-                file_path="tmp/network_profile_wireless_workflow_playbook_sitebase.yml",
-                file_mode="overwrite",
-                config=self.playbook_global_filter_site_base,
-            )
+    def test_network_wireless_profile_generate_filter_site_base(self):
+        self._assert_gathered_profiles(
+            ["Campus_Wireless_Profile"], config=self.playbook_global_filter_site_base
         )
-        result = self.execute_module(changed=True, failed=False)
-        self.assertIn("YAML config generation Task succeeded", str(result.get("msg")))
+
+    def test_network_wireless_profile_generate_filter_ssid(self):
+        self._assert_gathered_profiles(
+            ["Campus_Wireless_Profile"],
+            config={"global_filters": {"ssid_list": ["GUEST"]}},
+        )
+
+    def test_network_wireless_profile_generate_unmatched_site(self):
+        self._assert_gathered_profiles(
+            [], config={"global_filters": {"site_list": ["Global/Unassigned"]}}
+        )
+
+    def test_network_wireless_profile_generate_unmatched_ssid(self):
+        self._assert_gathered_profiles(
+            [], config={"global_filters": {"ssid_list": ["Unassigned"]}}
+        )
