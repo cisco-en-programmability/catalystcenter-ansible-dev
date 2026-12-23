@@ -935,6 +935,7 @@ CREDENTIAL_SECRET_FIELDS = frozenset({
 def iter_credential_secrets(data, sensitive=False):
     """Yield secret strings from the permissive, nested credential config."""
     pending = [(data, sensitive)]
+
     while pending:
         value, is_sensitive = pending.pop()
         if isinstance(value, dict):
@@ -955,8 +956,10 @@ def without_credential_secrets(data):
             for key, value in data.items()
             if key not in CREDENTIAL_SECRET_FIELDS
         }
+
     if isinstance(data, list):
         return [without_credential_secrets(value) for value in data]
+
     return data
 
 
@@ -996,16 +999,20 @@ class DeviceCredential(CatalystCenterBase):
     def get_catalystcenter_params(self, params):
         """Disable SDK body tracing for requests that carry device credential secrets."""
         sdk_params = super().get_catalystcenter_params(params)
+
         if sdk_params.get("catalystcenter_debug") and any(
             iter_credential_secrets(params.get("config"))
         ):
             sdk_params["catalystcenter_debug"] = False
+
         return sdk_params
 
     def log(self, message, level="WARNING", frameIncrement=0):
         """Respect task logging controls and mask secrets echoed in diagnostic messages."""
+
         if not self.catalystcenter_log or self.module.no_log:
             return
+
         safe_message = remove_values(message, self.module.no_log_values)
         super().log(safe_message, level, frameIncrement + 1)
 
@@ -3079,6 +3086,7 @@ class DeviceCredential(CatalystCenterBase):
             self.msg = "Failed to create global device credentials in Catalyst Center."
             self.status = "failed"
             return self
+
         self.log("Received response from 'create_global_credentials'", "DEBUG")
 
         if self.get_ccc_version_as_integer() <= self.get_ccc_version_as_int_from_str(
@@ -3175,6 +3183,7 @@ class DeviceCredential(CatalystCenterBase):
                     self.msg = "Failed to update global device credentials in Catalyst Center."
                     self.status = "failed"
                     return self
+
                 self.log("Received response from 'update_global_credentials_v2'", "DEBUG")
 
                 if (
