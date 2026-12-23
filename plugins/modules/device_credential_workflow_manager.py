@@ -934,14 +934,17 @@ CREDENTIAL_SECRET_FIELDS = frozenset({
 
 def iter_credential_secrets(data, sensitive=False):
     """Yield secret strings from the permissive, nested credential config."""
+    # pylint: disable=use-yield-from
     if isinstance(data, dict):
         for key, value in data.items():
-            yield from iter_credential_secrets(
+            for secret in iter_credential_secrets(
                 value, sensitive or key in CREDENTIAL_SECRET_FIELDS
-            )
+            ):
+                yield secret
     elif isinstance(data, list):
         for value in data:
-            yield from iter_credential_secrets(value, sensitive)
+            for secret in iter_credential_secrets(value, sensitive):
+                yield secret
     elif sensitive and isinstance(data, str) and data:
         yield data
 
