@@ -307,7 +307,7 @@ class TestCatalystCenterCredentialWorkflow(TestCatalystModule):
             },
         )
 
-    def test_legacy_https_names_preserve_descriptions_when_rotating_passwords(self):
+    def test_https_password_rotations_by_id_preserve_stored_metadata(self):
         https_read = {
             "id": "test-read-id",
             "description": "Existing HTTPS Read",
@@ -340,14 +340,12 @@ class TestCatalystCenterCredentialWorkflow(TestCatalystModule):
                             "https_read": [
                                 {
                                     "id": https_read["id"],
-                                    "name": "Legacy HTTPS Read",
                                     "password": read_password,
                                 }
                             ],
                             "https_write": [
                                 {
                                     "id": https_write["id"],
-                                    "name": "Legacy HTTPS Write",
                                     "password": write_password,
                                 }
                             ],
@@ -371,14 +369,14 @@ class TestCatalystCenterCredentialWorkflow(TestCatalystModule):
             },
         )
 
-    def test_https_credential_documentation_accepts_legacy_name(self):
+    def test_https_credential_documentation_uses_description(self):
         options = yaml.safe_load(self.module.DOCUMENTATION)["options"]
         global_details = options["config"]["suboptions"]["global_credential_details"]
 
         for credential_type in ("https_read", "https_write"):
             with self.subTest(credential_type=credential_type):
                 suboptions = global_details["suboptions"][credential_type]["suboptions"]
-                self.assertEqual(suboptions["name"]["type"], "str")
+                self.assertNotIn("name", suboptions)
                 self.assertEqual(suboptions["description"]["type"], "str")
                 self.assertFalse(suboptions["description"].get("required", False))
 

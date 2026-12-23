@@ -114,11 +114,6 @@ options:
                 description: HTTPS Read credential description.
                   Required when creating the credential.
                 type: str
-              name:
-                description:
-                  - Deprecated. Accepted for compatibility and ignored.
-                  - Use C(description) to set the credential description.
-                type: str
               password:
                 description:
                   - https_read credential Password.
@@ -156,11 +151,6 @@ options:
               description:
                 description: HTTPS Write credential description.
                   Required when creating the credential.
-                type: str
-              name:
-                description:
-                  - Deprecated. Accepted for compatibility and ignored.
-                  - Use C(description) to set the credential description.
                 type: str
               password:
                 description:
@@ -1086,7 +1076,6 @@ class DeviceCredential(CatalystCenterBase):
                 "https_read": {
                     "type": "list",
                     "description": {"type": "str"},
-                    "name": {"type": "str"},
                     "username": {"type": "str"},
                     "password": {"type": "str"},
                     "port": {"type": "int"},
@@ -1097,7 +1086,6 @@ class DeviceCredential(CatalystCenterBase):
                 "https_write": {
                     "type": "list",
                     "description": {"type": "str"},
-                    "name": {"type": "str"},
                     "username": {"type": "str"},
                     "password": {"type": "str"},
                     "port": {"type": "int"},
