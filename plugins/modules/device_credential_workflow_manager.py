@@ -24,6 +24,8 @@ description:
   - API to sync the device credential to the site. Sync
     functionality is applicable for Catalyst Center
     version 2.3.7.6 and later.
+  - SDK debug tracing is disabled when the configuration
+    contains device credential secrets.
 version_added: '1.0.0'
 extends_documentation_fragment:
   - cisco.catalystcenter.workflow_manager_params
@@ -112,6 +114,11 @@ options:
                 description: HTTPS Read credential description.
                   Required when creating the credential.
                 type: str
+              name:
+                description:
+                  - Deprecated. Accepted for compatibility and ignored.
+                  - Use C(description) to set the credential description.
+                type: str
               password:
                 description:
                   - https_read credential Password.
@@ -149,6 +156,11 @@ options:
               description:
                 description: HTTPS Write credential description.
                   Required when creating the credential.
+                type: str
+              name:
+                description:
+                  - Deprecated. Accepted for compatibility and ignored.
+                  - Use C(description) to set the credential description.
                 type: str
               password:
                 description:
@@ -903,12 +915,72 @@ catalystcenter_response2:
 
 
 import copy
+import json
+
 from ansible.module_utils.basic import AnsibleModule
+from ansible.module_utils.common.parameters import remove_values
+
 from ansible_collections.cisco.catalystcenter.plugins.module_utils.catalystcenter import (
     CatalystCenterBase,
     validate_list_of_dicts,
     get_dict_result,
 )
+
+
+CREDENTIAL_SECRET_FIELDS = frozenset({
+    "password",
+    "enable_password",
+    "enablePassword",
+    "auth_password",
+    "authPassword",
+    "privacy_password",
+    "privacyPassword",
+    "read_community",
+    "readCommunity",
+    "write_community",
+    "writeCommunity",
+})
+
+
+def iter_credential_secrets(data, sensitive=False):
+    """Yield secret strings from the permissive, nested credential config."""
+    if isinstance(data, dict):
+        for key, value in data.items():
+            yield from iter_credential_secrets(
+                value, sensitive or key in CREDENTIAL_SECRET_FIELDS
+            )
+    elif isinstance(data, list):
+        for value in data:
+            yield from iter_credential_secrets(value, sensitive)
+    elif sensitive and isinstance(data, str) and data:
+        yield data
+
+
+def without_credential_secrets(data):
+    """Copy SDK payload metadata for results, omitting credential secrets."""
+    if isinstance(data, dict):
+        return {
+            key: without_credential_secrets(value)
+            for key, value in data.items()
+            if key not in CREDENTIAL_SECRET_FIELDS
+        }
+    if isinstance(data, list):
+        return [without_credential_secrets(value) for value in data]
+    return data
+
+
+class DeviceCredentialModule(AnsibleModule):
+    """Protect nested credentials before Ansible validates or logs the arguments."""
+
+    def _load_params(self):
+        super()._load_params()
+        for secret in iter_credential_secrets(self.params.get("config")):
+            # API errors can include a Python or JSON string representation of a secret.
+            self.no_log_values.update((secret, repr(secret)[1:-1], json.dumps(secret)[1:-1]))
+
+    def _log_invocation(self):
+        # The stock logger stringifies the open config dictionary with its credentials.
+        self.log("Invoked device credential workflow")
 
 
 class DeviceCredential(CatalystCenterBase):
@@ -929,6 +1001,22 @@ class DeviceCredential(CatalystCenterBase):
         self.result["response"] = [
             {"global_credential": {}, "assign_credential": {}, "apply_credential": {}}
         ]
+
+    def get_catalystcenter_params(self, params):
+        """Disable SDK body tracing for requests that carry device credential secrets."""
+        sdk_params = super().get_catalystcenter_params(params)
+        if sdk_params.get("catalystcenter_debug") and any(
+            iter_credential_secrets(params.get("config"))
+        ):
+            sdk_params["catalystcenter_debug"] = False
+        return sdk_params
+
+    def log(self, message, level="WARNING", frameIncrement=0):
+        """Respect task logging controls and mask secrets echoed in diagnostic messages."""
+        if not self.catalystcenter_log or self.module.no_log:
+            return
+        safe_message = remove_values(message, self.module.no_log_values)
+        super().log(safe_message, level, frameIncrement + 1)
 
     def validate_input(self):
         """
@@ -998,6 +1086,7 @@ class DeviceCredential(CatalystCenterBase):
                 "https_read": {
                     "type": "list",
                     "description": {"type": "str"},
+                    "name": {"type": "str"},
                     "username": {"type": "str"},
                     "password": {"type": "str"},
                     "port": {"type": "int"},
@@ -1008,6 +1097,7 @@ class DeviceCredential(CatalystCenterBase):
                 "https_write": {
                     "type": "list",
                     "description": {"type": "str"},
+                    "name": {"type": "str"},
                     "username": {"type": "str"},
                     "password": {"type": "str"},
                     "port": {"type": "int"},
@@ -1092,10 +1182,7 @@ class DeviceCredential(CatalystCenterBase):
             return self
 
         self.validated_config = valid_temp
-        self.log(
-            "Successfully validated playbook config params: {0}".format(valid_temp),
-            "INFO",
-        )
+        self.log("Successfully validated device credential configuration", "INFO")
         self.msg = "Successfully validated input from the playbook"
         self.status = "success"
         return self
@@ -1117,10 +1204,7 @@ class DeviceCredential(CatalystCenterBase):
                 function="get_all_global_credentials",
             )
             global_credentials = global_credentials.get("response")
-            self.log(
-                "All global device credentials details: {0}".format(global_credentials),
-                "DEBUG",
-            )
+            self.log("Retrieved global device credential settings", "DEBUG")
         except Exception as msg:
             self.msg = "Exception occurred while getting global device credentials: {0}".format(
                 msg
@@ -1804,12 +1888,7 @@ class DeviceCredential(CatalystCenterBase):
             snmp_v3 = self.get_snmp_v3_params(snmp_v3_details)
             self.have.get("global_credential").update({"snmpV3": snmp_v3})
 
-        self.log(
-            "Global device credential details: {0}".format(
-                self.have.get("global_credential")
-            ),
-            "DEBUG",
-        )
+        self.log("Matched existing global device credentials", "DEBUG")
         self.msg = "Collected the Global Device Credential Details from the Cisco Catalyst Center"
         self.status = "success"
         return self
@@ -1833,7 +1912,6 @@ class DeviceCredential(CatalystCenterBase):
             credential_details = config.get("global_credential_details")
             self.get_have_device_credentials(credential_details).check_return_status()
 
-        self.log("Current State (have): {0}".format(self.have), "INFO")
         self.msg = "Successfully retrieved the details from the Cisco Catalyst Center"
         self.status = "success"
         return self
@@ -2063,12 +2141,6 @@ class DeviceCredential(CatalystCenterBase):
             have_https_read = self.have.get("global_credential").get("httpsRead")
 
             for item in https_read:
-                self.log(
-                    "Global credentials details: {0}".format(
-                        self.have.get("global_credential")
-                    ),
-                    "DEBUG",
-                )
                 if not have_https_read or have_https_read[have_httpsread_ptr] is None:
                     if want.get("want_create").get("httpsRead") is None:
                         want.get("want_create").update({"httpsRead": []})
@@ -2967,7 +3039,7 @@ class DeviceCredential(CatalystCenterBase):
             apply_credentials = config.get("apply_credentials_to_site")
             self.get_want_apply_credentials(apply_credentials).check_return_status()
 
-        self.log("Desired State (want): {0}".format(self.want), "INFO")
+        self.log("Prepared desired device credential settings", "INFO")
         self.msg = "Successfully retrieved details from the playbook"
         self.status = "success"
         return self
@@ -3002,23 +3074,23 @@ class DeviceCredential(CatalystCenterBase):
 
         credential_params = want_create
         self.log(
-            "Creating global credential API input parameters: {0}".format(
-                credential_params
+            "Creating global device credentials of types: {0}".format(
+                ", ".join(credential_params)
             ),
             "DEBUG",
         )
-        response = self.catalystcenter._exec(
-            family="discovery",
-            function="create_global_credentials",
-            op_modifies=True,
-            params=credential_params,
-        )
-        self.log(
-            "Received API response from 'create_global_credentials': {0}".format(
-                response
-            ),
-            "DEBUG",
-        )
+        try:
+            response = self.catalystcenter._exec(
+                family="discovery",
+                function="create_global_credentials",
+                op_modifies=True,
+                params=credential_params,
+            )
+        except Exception:
+            self.msg = "Failed to create global device credentials in Catalyst Center."
+            self.status = "failed"
+            return self
+        self.log("Received response from 'create_global_credentials'", "DEBUG")
 
         if self.get_ccc_version_as_integer() <= self.get_ccc_version_as_int_from_str(
             "2.3.5.3"
@@ -3036,7 +3108,7 @@ class DeviceCredential(CatalystCenterBase):
         result_global_credential.update(
             {
                 "Creation": {
-                    "response": credential_params,
+                    "response": without_credential_secrets(credential_params),
                     "msg": "Global Credential Created Successfully",
                 }
             }
@@ -3088,8 +3160,8 @@ class DeviceCredential(CatalystCenterBase):
         ]
         final_response = []
         self.log(
-            "Desired State for global device credentials update: {0}".format(
-                want_update
+            "Updating global device credentials of types: {0}".format(
+                ", ".join(want_update)
             ),
             "DEBUG",
         )
@@ -3102,19 +3174,19 @@ class DeviceCredential(CatalystCenterBase):
                     credential_params.update({value: want_update.get(value)[i]})
             i = i + 1
             if credential_params:
-                final_response.append(credential_params)
-                response = self.catalystcenter._exec(
-                    family="discovery",
-                    function="update_global_credentials_v2",
-                    op_modifies=True,
-                    params=credential_params,
-                )
-                self.log(
-                    "Received API response for 'update_global_credentials_v2': {0}".format(
-                        response
-                    ),
-                    "DEBUG",
-                )
+                final_response.append(without_credential_secrets(credential_params))
+                try:
+                    response = self.catalystcenter._exec(
+                        family="discovery",
+                        function="update_global_credentials_v2",
+                        op_modifies=True,
+                        params=credential_params,
+                    )
+                except Exception:
+                    self.msg = "Failed to update global device credentials in Catalyst Center."
+                    self.status = "failed"
+                    return self
+                self.log("Received response from 'update_global_credentials_v2'", "DEBUG")
 
                 if (
                     self.get_ccc_version_as_integer()
@@ -3129,12 +3201,6 @@ class DeviceCredential(CatalystCenterBase):
                         response, "update_global_credentials_v2"
                     ).check_return_status()
 
-        self.log(
-            "Updating device credential API input parameters: {0}".format(
-                final_response
-            ),
-            "DEBUG",
-        )
         self.log("Global device credential updated successfully", "INFO")
         result_global_credential.update(
             {
@@ -3857,9 +3923,7 @@ class DeviceCredential(CatalystCenterBase):
         )
         have_values = self.have.get("global_credential")
         final_response = {}
-        self.log(
-            "Global device credentials to be deleted: {0}".format(have_values), "DEBUG"
-        )
+        self.log("Processing global device credential deletions", "DEBUG")
         credential_mapping = {
             "cliCredential": "cli_credential",
             "snmpV2cRead": "snmp_v2c_read",
@@ -3882,13 +3946,8 @@ class DeviceCredential(CatalystCenterBase):
                 )
 
                 if value is None:
-                    self.log("Credential Name: {0}".format(item), "DEBUG")
                     self.log(
-                        "Credential Item: {0}".format(
-                            config.get("global_credential_details").get(
-                                credential_mapping.get(item)
-                            )
-                        ),
+                        "No matching global device credential of type {0}".format(item),
                         "DEBUG",
                     )
                     final_response.get(item).append(
@@ -4021,8 +4080,7 @@ class DeviceCredential(CatalystCenterBase):
 
         self.get_have(config)
         self.get_want(config)
-        self.log("Current State (have): {0}".format(self.have), "INFO")
-        self.log("Desired State (want): {0}".format(self.want), "INFO")
+        self.log("Verifying merged device credential settings", "INFO")
 
         if config.get("global_credential_details") is not None:
             if self.want.get("want_create"):
@@ -4235,7 +4293,7 @@ def main():
     }
 
     # Create an AnsibleModule object with argument specifications
-    module = AnsibleModule(argument_spec=element_spec, supports_check_mode=False)
+    module = DeviceCredentialModule(argument_spec=element_spec, supports_check_mode=False)
     ccc_credential = DeviceCredential(module)
     state = ccc_credential.params.get("state")
     MIN_SUPPORTED_VERSION = "2.3.5.3"
