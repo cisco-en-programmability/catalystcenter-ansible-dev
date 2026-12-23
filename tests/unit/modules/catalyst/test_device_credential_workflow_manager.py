@@ -16,7 +16,15 @@
 from __future__ import absolute_import, division, print_function
 
 __metaclass__ = type
+import json
+import logging
+from contextlib import redirect_stdout
+from io import StringIO
 from unittest.mock import Mock, patch
+
+import yaml
+from ansible.module_utils.basic import AnsibleModule
+
 from ansible_collections.cisco.catalystcenter.plugins.modules import (
     device_credential_workflow_manager,
 )
@@ -220,6 +228,157 @@ class TestCatalystCenterCredentialWorkflow(TestCatalystModule):
             result["response"][0]["global_credential"]["Creation"]["msg"],
             "Global Credential Created Successfully",
         )
+
+    def test_snmpv3_authnopriv_creation(self):
+        auth_password = "TEST-ONLY-AUTH-PASSWORD"
+        set_module_args(
+            dict(
+                catalystcenter_host="192.0.2.1",
+                catalystcenter_username="test-user",
+                catalystcenter_password="TEST-ONLY-CONTROLLER-PASSWORD",
+                catalystcenter_version="2.3.5.3",
+                catalystcenter_debug=True,
+                catalystcenter_log=True,
+                catalystcenter_log_level="DEBUG",
+                _ansible_no_log=False,
+                state="merged",
+                config=[
+                    {
+                        "global_credential_details": {
+                            "snmp_v3": [
+                                {
+                                    "description": "Test SNMPv3 credential",
+                                    "username": "test-snmp-user",
+                                    "snmp_mode": "AUTHNOPRIV",
+                                    "auth_type": "SHA",
+                                    "auth_password": auth_password,
+                                }
+                            ]
+                        }
+                    }
+                ],
+            )
+        )
+
+        # Use Ansible's real serialization, including its automatic invocation data.
+        self.mock_module.stop()
+        output = StringIO()
+        custom_log = StringIO()
+        logger = logging.Logger("logger")
+        with (
+            patch.dict(logging.Logger.manager.loggerDict, {"logger": logger}),
+            patch.object(logging, "FileHandler", return_value=logging.StreamHandler(custom_log)),
+            patch.object(self.module.CatalystCenterBase, "_CatalystCenterBase__is_log_init", False),
+            patch.object(AnsibleModule, "log") as ansible_log,
+            redirect_stdout(output),
+            self.assertRaises(SystemExit) as exit_status,
+        ):
+            self.module.main()
+
+        self.assertEqual(exit_status.exception.code, 0)
+        self.assertFalse(auth_password in output.getvalue(), "Password leaked in module JSON")
+        result = json.loads(output.getvalue())
+        self.assertTrue(result["changed"])
+        creation = result["response"][0]["global_credential"]["Creation"]["response"]
+        self.assertFalse("authPassword" in creation["snmpV3"][0])
+        self.assertTrue(bool(custom_log.getvalue()), "Custom logging did not run")
+        self.assertFalse(auth_password in custom_log.getvalue(), "Password leaked in custom logs")
+        self.assertFalse(
+            any(auth_password in str(call) for call in ansible_log.call_args_list),
+            "Password leaked in Ansible invocation logging",
+        )
+        sdk_params = self.run_catalystcenter_init.call_args.kwargs["params"]
+        self.assertFalse(sdk_params["catalystcenter_debug"])
+
+        self.run_catalystcenter_exec.assert_any_call(
+            family="discovery",
+            function="create_global_credentials",
+            op_modifies=True,
+            params={
+                "snmpV3": [
+                    {
+                        "description": "Test SNMPv3 credential",
+                        "username": "test-snmp-user",
+                        "snmpMode": "AUTHNOPRIV",
+                        "authType": "SHA",
+                        "authPassword": auth_password,
+                    }
+                ]
+            },
+        )
+
+    def test_https_password_rotations_by_id_preserve_stored_metadata(self):
+        https_read = {
+            "id": "test-read-id",
+            "description": "Existing HTTPS Read",
+            "username": "test-read-user",
+            "port": 443,
+        }
+        https_write = {
+            "id": "test-write-id",
+            "description": "Existing HTTPS Write",
+            "username": "test-write-user",
+            "port": 8443,
+        }
+        read_password = "TEST-ONLY-HTTPS-READ-PASSWORD"
+        write_password = "TEST-ONLY-HTTPS-WRITE-PASSWORD"
+        self.run_catalystcenter_exec.side_effect = [
+            {"response": {"httpsRead": [https_read], "httpsWrite": [https_write]}},
+            self.test_data["creation_task_details"],
+            {"response": {"progress": "Global credential update performed.", "isError": False}},
+        ]
+        set_module_args(
+            dict(
+                catalystcenter_host="192.0.2.1",
+                catalystcenter_username="test-user",
+                catalystcenter_password="TEST-ONLY-CONTROLLER-PASSWORD",
+                catalystcenter_version="2.3.5.3",
+                state="merged",
+                config=[
+                    {
+                        "global_credential_details": {
+                            "https_read": [
+                                {
+                                    "id": https_read["id"],
+                                    "password": read_password,
+                                }
+                            ],
+                            "https_write": [
+                                {
+                                    "id": https_write["id"],
+                                    "password": write_password,
+                                }
+                            ],
+                        }
+                    }
+                ],
+            )
+        )
+
+        result = self.execute_module(changed=True)
+        updates = result["response"][0]["global_credential"]["Update"]["response"]
+        self.assertEqual(updates, [{"httpsRead": https_read, "httpsWrite": https_write}])
+
+        self.run_catalystcenter_exec.assert_any_call(
+            family="discovery",
+            function="update_global_credentials_v2",
+            op_modifies=True,
+            params={
+                "httpsRead": {**https_read, "password": read_password},
+                "httpsWrite": {**https_write, "password": write_password},
+            },
+        )
+
+    def test_https_credential_documentation_uses_description(self):
+        options = yaml.safe_load(self.module.DOCUMENTATION)["options"]
+        global_details = options["config"]["suboptions"]["global_credential_details"]
+
+        for credential_type in ("https_read", "https_write"):
+            with self.subTest(credential_type=credential_type):
+                suboptions = global_details["suboptions"][credential_type]["suboptions"]
+                self.assertNotIn("name", suboptions)
+                self.assertEqual(suboptions["description"]["type"], "str")
+                self.assertFalse(suboptions["description"].get("required", False))
 
     def test_device_credentials_workflow_manager_deletion(self):
         """
