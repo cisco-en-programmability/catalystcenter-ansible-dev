@@ -25,7 +25,16 @@
 from __future__ import absolute_import, division, print_function
 
 __metaclass__ = type
+import logging
+from pathlib import Path
+from tempfile import TemporaryDirectory
 from unittest.mock import patch, mock_open
+
+import yaml
+
+from ansible_collections.cisco.catalystcenter.plugins.module_utils.catalystcenter import (
+    CatalystCenterBase,
+)
 from ansible_collections.cisco.catalystcenter.plugins.modules import (
     network_profile_switching_playbook_config_generator,
 )
@@ -138,6 +147,109 @@ class TestNetworkProfileSwitchingPlaybookGenerator(TestCatalystModule):
         )
         result = self.execute_module(changed=True, failed=False)
         self.assertIn("YAML config generation Task succeeded", str(result.get("msg")))
+
+    def _gather_profile_with_responses(
+        self, output_path, templates, sites, changed=True, failed=False
+    ):
+        log_path = output_path.with_name("catalystcenter.log")
+        set_module_args(
+            dict(
+                catalystcenter_host="192.0.2.1",
+                catalystcenter_username="<username>",
+                catalystcenter_password="<password>",
+                catalystcenter_version="2.3.7.9",
+                catalystcenter_log=True,
+                catalystcenter_log_level="INFO",
+                catalystcenter_log_file_path=str(log_path),
+                catalystcenter_log_append=False,
+                state="gathered",
+                file_path=str(output_path),
+                file_mode="overwrite",
+                config=self.playbook_global_filter_profile_base,
+            )
+        )
+        self.run_catalystcenter_init.side_effect = [None]
+        self.run_catalystcenter_exec.side_effect = [
+            self.test_data["all_switch_profiles"],
+            templates,
+            sites,
+        ]
+        logger = logging.Logger("logger")
+        try:
+            with (
+                patch.dict(logging.Logger.manager.loggerDict, {"logger": logger}),
+                patch.object(CatalystCenterBase, "_CatalystCenterBase__is_log_init", False),
+            ):
+                result = self.execute_module(changed=changed, failed=failed)
+        finally:
+            for handler in logger.handlers:
+                handler.close()
+        return result, log_path.read_text(encoding="utf-8")
+
+    def test_gather_profile_with_no_templates_or_sites(self):
+        with TemporaryDirectory() as output_dir:
+            output_path = Path(output_dir) / "profile.yml"
+            empty = {"response": [], "version": "1.0"}
+            result, log_contents = self._gather_profile_with_responses(output_path, empty, empty)
+            self.assertEqual(result["status"], "success")
+            self.assertEqual(
+                yaml.safe_load(output_path.read_text(encoding="utf-8")),
+                {"config": [{"profile_name": "Test Profile BF1"}]},
+            )
+            info_logs = "\n".join(line for line in log_contents.splitlines() if " INFO " in line)
+            self.assertIn("No Day-N CLI templates found for switch profile", info_logs)
+            self.assertIn("No assigned sites found for switch profile", info_logs)
+            self.assertNotIn(" ERROR ", log_contents)
+
+            result, log_contents = self._gather_profile_with_responses(
+                output_path, empty, empty, changed=False
+            )
+            self.assertEqual(result["status"], "ok")
+            self.assertNotIn(" ERROR ", log_contents)
+
+    def test_gather_profile_logs_malformed_attachment_responses(self):
+        empty = {"response": []}
+        cases = [
+            ({"response": None}, empty, "Invalid CLI template response"),
+            ({"response": [None]}, empty, "Invalid CLI template response"),
+            (empty, {"version": "1.0"}, "Invalid site assignment response"),
+            (empty, {"response": {}}, "Invalid site assignment response"),
+        ]
+        for templates, sites, expected_log in cases:
+            with (
+                self.subTest(templates=templates, sites=sites),
+                TemporaryDirectory() as output_dir,
+            ):
+                output_path = Path(output_dir) / "profile.yml"
+                _result, log_contents = self._gather_profile_with_responses(
+                    output_path, templates, sites
+                )
+                errors = [line for line in log_contents.splitlines() if " ERROR " in line]
+                self.assertEqual(len(errors), 1, errors)
+                self.assertIn(expected_log, errors[0])
+
+    def test_gather_profile_fails_on_attachment_api_errors(self):
+        empty = {"response": []}
+        api_failure = RuntimeError("Simulated GET failure")
+        cases = [
+            (api_failure, empty, "retrieve_cli_templates_attached_to_a_network_profile"),
+            (
+                empty,
+                api_failure,
+                "retrieves_the_list_of_sites_that_the_given_network_profile_for_sites_"
+                "is_assigned_to",
+            ),
+        ]
+        for templates, sites, api_function in cases:
+            with self.subTest(api_function=api_function), TemporaryDirectory() as output_dir:
+                output_path = Path(output_dir) / "profile.yml"
+                result, log_contents = self._gather_profile_with_responses(
+                    output_path, templates, sites, failed=True
+                )
+                self.assertIn("GET API call", result["msg"])
+                self.assertIn(api_function, result["msg"])
+                self.assertIn(" ERROR ", log_contents)
+                self.assertFalse(output_path.exists())
 
     @patch("builtins.open", new_callable=mock_open)
     @patch("os.path.exists")
