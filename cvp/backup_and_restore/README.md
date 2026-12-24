@@ -71,8 +71,8 @@ backup_and_restore/
 │   ├── backup_and_restore_inputs.yml            # Complete workflow
 │   └── delete_backup_and_restore_inputs.yml     # Deletion examples
 ├── schema/
-│   ├── backup_and_restore_schema.yml               #configuration validation
-|   └── delete_backup_and_restore_schema.yml        # Configuration validation
+│   ├── backup_and_restore_schema.yamale               #configuration validation
+|   └── delete_backup_and_restore_schema.yamale        # Configuration validation
 └── ReadMe.md
 ```
 
@@ -277,16 +277,16 @@ Input Validation: Before executing the playbook, it is essential to validate the
 ```bash
 # Validate
 
-./tools/schemavalidation.sh   -s cvp/backup_and_restore/schema/backup_and_restore_schema.yml -v cvp/backup_and_restore/vars/backup_and_restore_inputs.yml
+./tools/schemavalidation.sh   -s cvp/backup_and_restore/schema/backup_and_restore_schema.yamale -v cvp/backup_and_restore/vars/backup_and_restore_inputs.yml
 ```
 
 Return result validate:
 
 ```bash
-(pyats-nalakkam) [nalakkam@st-ds-4 dnac_ansible_workflows]$ ./tools/schemavalidation.sh   -s cvp/backup_and_restore/schema/backup_and_restore_schema.yml -v cvp/backup_and_restore/vars/backup_and_restore_inputs.yml
-cvp/backup_and_restore/schema/backup_and_restore_schema.yml
+(pyats-nalakkam) [nalakkam@st-ds-4 dnac_ansible_workflows]$ ./tools/schemavalidation.sh   -s cvp/backup_and_restore/schema/backup_and_restore_schema.yamale -v cvp/backup_and_restore/vars/backup_and_restore_inputs.yml
+cvp/backup_and_restore/schema/backup_and_restore_schema.yamale
 cvp/backup_and_restore/vars/backup_and_restore_inputs.yml
-yamale   -s cvp/backup_and_restore/schema/backup_and_restore_schema.yml  cvp/backup_and_restore/vars/backup_and_restore_inputs.yml
+yamale   -s cvp/backup_and_restore/schema/backup_and_restore_schema.yamale  cvp/backup_and_restore/vars/backup_and_restore_inputs.yml
 Validating cvp/backup_and_restore/vars/backup_and_restore_inputs.yml...
 Validation success! 👍
 ```
@@ -411,16 +411,16 @@ backup_restore_details:
 ```bash
 # Validate
 
-./tools/schemavalidation.sh   -s cvp/backup_and_restore/schema/delete_backup_and_restore_schema.yml -v cvp/backup_and_restore/vars/delete_backup_and_restore_inputs.yml
+./tools/schemavalidation.sh   -s cvp/backup_and_restore/schema/delete_backup_and_restore_schema.yamale -v cvp/backup_and_restore/vars/delete_backup_and_restore_inputs.yml
 ```
 
 Return result validate:
 
 ```bash
-(pyats-nalakkam) [nalakkam@st-ds-4 dnac_ansible_workflows]$ ./tools/schemavalidation.sh   -s cvp/backup_and_restore/schema/delete_backup_and_restore_schema.yml -v cvp/backup_and_restore/vars/delete_backup_and_restore_inputs.yml
-cvp/backup_and_restore/schema/delete_backup_and_restore_schema.yml
+(pyats-nalakkam) [nalakkam@st-ds-4 dnac_ansible_workflows]$ ./tools/schemavalidation.sh   -s cvp/backup_and_restore/schema/delete_backup_and_restore_schema.yamale -v cvp/backup_and_restore/vars/delete_backup_and_restore_inputs.yml
+cvp/backup_and_restore/schema/delete_backup_and_restore_schema.yamale
 cvp/backup_and_restore/vars/delete_backup_and_restore_inputs.yml
-yamale   -s cvp/backup_and_restore/schema/delete_backup_and_restore_schema.yml  cvp/backup_and_restore/vars/delete_backup_and_restore_inputs.yml
+yamale   -s cvp/backup_and_restore/schema/delete_backup_and_restore_schema.yamale  cvp/backup_and_restore/vars/delete_backup_and_restore_inputs.yml
 Validating cvp/backup_and_restore/vars/delete_backup_and_restore_inputs.yml...
 Validation success! 👍
 ```
