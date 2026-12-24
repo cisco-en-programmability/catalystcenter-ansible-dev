@@ -43,7 +43,7 @@
 #
 # 2. BACKUP_STORAGE_CONFIGURATION:
 #    - server_type: Storage server type (required, choices: NFS, PHYSICAL_DISK)
-#                   Note: PHYSICAL_DISK not supported in Catalyst Center 3.1.3.0
+#                   PHYSICAL_DISK requires a supported virtual appliance and a mounted disk.
 #    - nfs_details: NFS connection details (required if server_type=NFS)
 #      - server_ip: IP address of NFS server (required)
 #      - source_path: Directory path on NFS server (required)
@@ -103,9 +103,13 @@ catalystcenter_log_append: bool(required=False)
 catalystcenter_log_file_path: str(required=False)
 catalystcenter_log_level: enum("CRITICAL", "ERROR", "WARNING", "INFO", "DEBUG", required=False)
 catalyst_center_config_verify: bool(required=False)
+
+---
 backup_restore_config:
   nfs_configuration: list(include('nfs_config_type'), required=False)
-  backup_storage_configuration: list(include('backup_storage_type'), required=False)
+  backup_storage_configuration: >-
+    list(include('nfs_backup_storage_type'), include('physical_disk_backup_storage_type'),
+    required=False)
   backup: list(include('backup_type'), required=False)
   restore_operations: list(include('restore_type'), required=False)
 
@@ -116,12 +120,17 @@ nfs_config_type:
   nfs_version: str("nfs3", "nfs4", required=False)
   nfs_portmapper_port: int(required=False, min=1, max=65535)
 
-backup_storage_type:
-  server_type: str("NFS", "PHYSICAL_DISK", required=True)
+nfs_backup_storage_type:
+  server_type: enum("NFS", required=True)
   nfs_details: include('nfs_details_type', required=True)
   data_retention_period: int(required=True, min=3, max=60)
   encryption_passphrase: str(required=True)
 
+physical_disk_backup_storage_type:
+  server_type: enum("PHYSICAL_DISK", required=True)
+  nfs_details: include('nfs_details_type', required=False)
+  data_retention_period: int(required=True, min=3, max=60)
+  encryption_passphrase: str(required=True)
 
 nfs_details_type:
   server_ip: str(required=True)

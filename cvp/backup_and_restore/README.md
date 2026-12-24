@@ -71,8 +71,8 @@ backup_and_restore/
 │   ├── backup_and_restore_inputs.yml            # Complete workflow
 │   └── delete_backup_and_restore_inputs.yml     # Deletion examples
 ├── schema/
-│   ├── backup_and_restore_schema.yml               #configuration validation
-|   └── delete_backup_and_restore_schema.yml        # Configuration validation
+│   ├── backup_and_restore_schema.yamale               #configuration validation
+|   └── delete_backup_and_restore_schema.yamale        # Configuration validation
 └── ReadMe.md
 ```
 
@@ -99,7 +99,12 @@ backup_and_restore/
 | data_retention_period | integer | Yes | - | Retention (3-60 number of backups to retain) |
 | encryption_passphrase | string | Yes | - | Backup encryption passphrase |
 
+\* *Physical-disk backup requires a mounted disk on a supported single-node virtual appliance. The workflow uses the current physical mount when it is available, or the only available physical mount.*
+
 \*\* *Required when server_type is NFS*
+
+For passphrase-only rotation, use **Update Passphrase** in Catalyst Center.
+The module cannot compare a supplied passphrase with the configured value.
 
 ### Backup Operations
 
@@ -272,16 +277,16 @@ Input Validation: Before executing the playbook, it is essential to validate the
 ```bash
 # Validate
 
-./tools/schemavalidation.sh   -s cvp/backup_and_restore/schema/backup_and_restore_schema.yml -v cvp/backup_and_restore/vars/backup_and_restore_inputs.yml
+./tools/schemavalidation.sh   -s cvp/backup_and_restore/schema/backup_and_restore_schema.yamale -v cvp/backup_and_restore/vars/backup_and_restore_inputs.yml
 ```
 
 Return result validate:
 
 ```bash
-(pyats-nalakkam) [nalakkam@st-ds-4 dnac_ansible_workflows]$ ./tools/schemavalidation.sh   -s cvp/backup_and_restore/schema/backup_and_restore_schema.yml -v cvp/backup_and_restore/vars/backup_and_restore_inputs.yml
-cvp/backup_and_restore/schema/backup_and_restore_schema.yml
+(pyats-nalakkam) [nalakkam@st-ds-4 dnac_ansible_workflows]$ ./tools/schemavalidation.sh   -s cvp/backup_and_restore/schema/backup_and_restore_schema.yamale -v cvp/backup_and_restore/vars/backup_and_restore_inputs.yml
+cvp/backup_and_restore/schema/backup_and_restore_schema.yamale
 cvp/backup_and_restore/vars/backup_and_restore_inputs.yml
-yamale   -s cvp/backup_and_restore/schema/backup_and_restore_schema.yml  cvp/backup_and_restore/vars/backup_and_restore_inputs.yml
+yamale   -s cvp/backup_and_restore/schema/backup_and_restore_schema.yamale  cvp/backup_and_restore/vars/backup_and_restore_inputs.yml
 Validating cvp/backup_and_restore/vars/backup_and_restore_inputs.yml...
 Validation success! 👍
 ```
@@ -406,16 +411,16 @@ backup_restore_details:
 ```bash
 # Validate
 
-./tools/schemavalidation.sh   -s cvp/backup_and_restore/schema/delete_backup_and_restore_schema.yml -v cvp/backup_and_restore/vars/delete_backup_and_restore_inputs.yml
+./tools/schemavalidation.sh   -s cvp/backup_and_restore/schema/delete_backup_and_restore_schema.yamale -v cvp/backup_and_restore/vars/delete_backup_and_restore_inputs.yml
 ```
 
 Return result validate:
 
 ```bash
-(pyats-nalakkam) [nalakkam@st-ds-4 dnac_ansible_workflows]$ ./tools/schemavalidation.sh   -s cvp/backup_and_restore/schema/delete_backup_and_restore_schema.yml -v cvp/backup_and_restore/vars/delete_backup_and_restore_inputs.yml
-cvp/backup_and_restore/schema/delete_backup_and_restore_schema.yml
+(pyats-nalakkam) [nalakkam@st-ds-4 dnac_ansible_workflows]$ ./tools/schemavalidation.sh   -s cvp/backup_and_restore/schema/delete_backup_and_restore_schema.yamale -v cvp/backup_and_restore/vars/delete_backup_and_restore_inputs.yml
+cvp/backup_and_restore/schema/delete_backup_and_restore_schema.yamale
 cvp/backup_and_restore/vars/delete_backup_and_restore_inputs.yml
-yamale   -s cvp/backup_and_restore/schema/delete_backup_and_restore_schema.yml  cvp/backup_and_restore/vars/delete_backup_and_restore_inputs.yml
+yamale   -s cvp/backup_and_restore/schema/delete_backup_and_restore_schema.yamale  cvp/backup_and_restore/vars/delete_backup_and_restore_inputs.yml
 Validating cvp/backup_and_restore/vars/delete_backup_and_restore_inputs.yml...
 Validation success! 👍
 ```

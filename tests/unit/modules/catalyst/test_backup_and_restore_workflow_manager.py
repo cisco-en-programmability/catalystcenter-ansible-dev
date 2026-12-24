@@ -18,7 +18,10 @@ from __future__ import absolute_import, division, print_function
 
 __metaclass__ = type
 
-from unittest.mock import patch
+from unittest.mock import call, patch
+
+from catalystcentersdk.exceptions import ApiError
+from requests import Response
 
 from ansible_collections.cisco.catalystcenter.plugins.modules import (
     backup_and_restore_workflow_manager,
@@ -993,3 +996,199 @@ class TestCatalystCenterApplicationPolicyWorkflowManager(TestCatalystModule):
             result.get("response"),
             "Backup(s) 'BACKUP29_09' restored successfully in Cisco Catalyst Center.",
         )
+
+    def _mock_physical_disk_backup(self, current_config, storage_response, wrapped=False):
+        self.run_catalystcenter_init.side_effect = [None]
+        self.run_catalystcenter_exec.reset_mock()
+
+        def mock_sdk(*, family, function, params=None, op_modifies=False):
+            nonlocal current_config
+            self.assertEqual(family, "backup")
+            if function == "get_backup_configuration":
+                return {"response": current_config} if wrapped else current_config
+            if function == "get_backup_storages":
+                self.assertFalse(op_modifies)
+                self.assertEqual(params, {"storage_type": "PHYSICAL_DISK"})
+                if isinstance(storage_response, Exception):
+                    raise storage_response
+                return storage_response
+            if function == "create_backup_configuration":
+                self.assertTrue(op_modifies)
+                current_config = params["payload"].copy()
+                current_config.pop("encryptionPassphrase", None)
+                return {"response": {"message": "Backup configuration updated"}}
+            self.fail(f"Unexpected Catalyst Center API call {function}")
+
+        self.run_catalystcenter_exec.side_effect = mock_sdk
+        set_module_args(
+            dict(
+                catalystcenter_host="192.0.2.100",
+                catalystcenter_username="<username>",
+                catalystcenter_password="<password>",
+                catalystcenter_version="3.1.6.0",
+                config_verify=True,
+                state="merged",
+                config=[{
+                    "backup_storage_configuration": [{
+                        "server_type": "PHYSICAL_DISK",
+                        "data_retention_period": 3,
+                        "encryption_passphrase": "<Backup_Passphrase_1>",
+                    }],
+                }],
+            )
+        )
+
+    def test_creates_and_updates_physical_disk_backup_without_nfs(self):
+        mount_path = "/mnt/backup-disk"
+        current_configurations = (
+            ("create", {}),
+            ("switch from NFS", {"type": "NFS", "mountPath": "/mnt/nfs", "dataRetention": 5}),
+            (
+                "update physical retention",
+                {"type": "PHYSICAL_DISK", "mountPath": mount_path, "dataRetention": 5},
+            ),
+        )
+        for operation, current_config in current_configurations:
+            with self.subTest(operation=operation):
+                self._mock_physical_disk_backup(
+                    current_config,
+                    {"response": [{"mountPoint": mount_path}]},
+                    wrapped=operation == "switch from NFS",
+                )
+
+                self.execute_module(changed=True)
+
+                writes = [
+                    api_call for api_call in self.run_catalystcenter_exec.call_args_list
+                    if api_call.kwargs.get("op_modifies")
+                ]
+                self.assertEqual(writes, [call(
+                    family="backup",
+                    function="create_backup_configuration",
+                    op_modifies=True,
+                    params={"payload": {
+                        "type": "PHYSICAL_DISK",
+                        "mountPath": mount_path,
+                        "dataRetention": 3,
+                        "encryptionPassphrase": "<Backup_Passphrase_1>",
+                    }},
+                )])
+
+    def test_keeps_matching_physical_disk_backup_configuration(self):
+        mount_path = "/mnt/backup-disk"
+        self._mock_physical_disk_backup(
+            {
+                "type": "PHYSICAL_DISK",
+                "mountPath": mount_path,
+                "dataRetention": 3,
+                "isEncryptionPassPhraseAvailable": True,
+            },
+            {"response": [{"mountPoint": "/mnt/another-backup-disk"}, {"mountPoint": mount_path}]},
+        )
+
+        self.execute_module(changed=False)
+
+        self.assertFalse(any(
+            api_call.kwargs.get("op_modifies")
+            for api_call in self.run_catalystcenter_exec.call_args_list
+        ))
+
+    def test_rejects_physical_disk_backup_without_an_unambiguous_mount(self):
+        mount_responses = (
+            ("missing", [], r"no .*mount"),
+            ("invalid", [{"mountPoint": ""}], r"no .*mount"),
+            (
+                "ambiguous",
+                [{"mountPoint": "/mnt/disk-a"}, {"mountPoint": "/mnt/disk-b"}],
+                r"multiple|ambiguous",
+            ),
+        )
+        for case, disks, expected_detail in mount_responses:
+            with self.subTest(mount_case=case):
+                self._mock_physical_disk_backup({}, {"response": disks})
+
+                result = self.execute_module(failed=True)
+
+                self.assertIn("physical-disk", result["msg"].lower())
+                self.assertIn("mount", result["msg"].lower())
+                self.assertRegex(result["msg"].lower(), expected_detail)
+                self.assertFalse(any(
+                    api_call.kwargs.get("op_modifies")
+                    for api_call in self.run_catalystcenter_exec.call_args_list
+                ))
+
+    def test_reports_unsupported_physical_disk_backup_storage(self):
+        raw_error_detail = "Raw controller response details."
+        unsupported_error = RuntimeError(
+            "status_code: 400, Physical disk backup is not supported on this deployment. "
+            f"{raw_error_detail}"
+        )
+        self._mock_physical_disk_backup({}, unsupported_error)
+
+        result = self.execute_module(failed=True)
+
+        self.assertIn("physical-disk", result["msg"].lower())
+        self.assertRegex(result["msg"].lower(), r"unsupported|not supported")
+        self.assertNotIn(raw_error_detail, str(result))
+        self.assertFalse(any(
+            api_call.kwargs.get("op_modifies")
+            for api_call in self.run_catalystcenter_exec.call_args_list
+        ))
+
+    def test_reports_nfs_backup_http_failures_without_controller_details(self):
+        raw_details = "Synthetic controller response: <Backup_Passphrase_1>"
+        response = Response()
+        response.status_code = 403
+        cases = (
+            ("read", {}, "get_backup_configuration", "current backup configuration"),
+            ("create", {}, "create_backup_configuration", "creating NFS backup configuration"),
+            (
+                "update",
+                {"type": "NFS", "mountPath": "/mnt/backup", "dataRetention": 5},
+                "create_backup_configuration",
+                "updating NFS backup configuration",
+            ),
+        )
+
+        for action, current_config, failing_function, expected_message in cases:
+            with self.subTest(action=action):
+                def mock_sdk(*, function, **_kwargs):
+                    if function == failing_function:
+                        raise RuntimeError(raw_details) from ApiError(response)
+                    if function == "get_backup_configuration":
+                        return current_config
+                    if function == "get_all_n_f_s_configurations":
+                        return {"response": [{
+                            "spec": {"server": "192.0.2.111", "sourcePath": "/exports/backup"},
+                            "status": {"destinationPath": "/mnt/backup"},
+                        }]}
+                    self.fail(f"Unexpected Catalyst Center API call {function}")
+
+                self.run_catalystcenter_init.side_effect = [None]
+                self.run_catalystcenter_exec.side_effect = mock_sdk
+                set_module_args({
+                    "catalystcenter_host": "192.0.2.100",
+                    "catalystcenter_username": "<username>",
+                    "catalystcenter_password": "<password>",
+                    "catalystcenter_version": "3.1.6.0",
+                    "config": [{"backup_storage_configuration": [{
+                        "server_type": "NFS",
+                        "nfs_details": {
+                            "server_ip": "192.0.2.111",
+                            "source_path": "/exports/backup",
+                        },
+                        "data_retention_period": 3,
+                        "encryption_passphrase": "<Backup_Passphrase_1>",
+                    }]}],
+                })
+
+                with (
+                    patch.object(self.module.BackupRestore, "log") as mock_log,
+                    patch.object(self.module.time, "sleep", return_value=None),
+                ):
+                    result = self.execute_module(failed=True)
+
+                self.assertIn(expected_message, result["msg"])
+                self.assertIn("HTTP 403", result["msg"])
+                self.assertNotIn(raw_details, str(result))
+                self.assertNotIn(raw_details, str(mock_log.call_args_list))

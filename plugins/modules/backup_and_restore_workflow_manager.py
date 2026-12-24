@@ -120,7 +120,7 @@ options:
       backup_storage_configuration:
         description:
           - Configuration for backup storage infrastructure and data management policies.
-          - Sets up NFS storage targets, encryption, and data retention settings.
+          - Configures NFS or mounted physical-disk storage, encryption, and retention.
           - This configures WHERE and HOW backup data will be stored.
           - Does not create or execute backup, only prepares storage infrastructure.
         type: list
@@ -129,8 +129,10 @@ options:
           server_type:
             description:
               - Type of backup storage server for data preservation.
-              - Only NFS storage type is supported in Catalyst Center version 3.1.3.0.
-              - PHYSICAL_DISK type is not supported in Catalyst Center version 3.1.3.0.
+              - PHYSICAL_DISK requires a mounted external disk on a supported
+                single-node virtual appliance.
+              - Uses the current physical mount if available, or the only
+                available physical mount.
             type: str
             required: true
             choices: ["NFS", "PHYSICAL_DISK"]
@@ -138,7 +140,7 @@ options:
             description:
               - Connection details for NFS backup targets including server
                 information and storage path specifications.
-              - Used to retrieve mount path for backup storage operations.
+              - Required for NFS storage.
             type: dict
             suboptions:
               server_ip:
@@ -175,6 +177,10 @@ options:
             description:
               - Passphrase for encrypting backup data during storage operations.
               - Strongly recommended for secure data protection and compliance.
+              - Catalyst Center reports whether a passphrase is configured.
+                Changing only this value does not update an existing passphrase.
+              - To rotate an existing passphrase, use Update Passphrase in
+                Catalyst Center.
             type: str
       backup:
         description:
@@ -303,8 +309,7 @@ notes:
   to track completion status and provide operational feedback
 - NFS configurations require proper network connectivity and permissions
   between Catalyst Center and the target NFS server infrastructure
-- Only NFS storage type is supported for backup targets in version 3.1.3.0
-  with additional storage types planned for future releases.
+- Physical-disk storage availability depends on the deployment and mounted disks.
 
 - SDK Methods used are
   - backup.Backup.get_backup_and_restore_execution
@@ -977,7 +982,7 @@ class BackupRestore(CatalystCenterBase):
                 "server_type": {
                     "type": "str",
                     "required": True,
-                    "allowed_values": ["NFS", "PHYSICAL_DISK"],
+                    "choices_ignore_case": ["NFS", "PHYSICAL_DISK"],
                 },
                 "nfs_details": {
                     "type": "dict",
@@ -1420,8 +1425,6 @@ class BackupRestore(CatalystCenterBase):
         """
         self.log("Retrieving backup configuration details...", "DEBUG")
 
-        backup_configuration_exists = False
-        current_backup_configuration = {}
         matched_config = {}
 
         backup_config_list = self.want.get("backup_storage_configuration", [])
@@ -1429,7 +1432,7 @@ class BackupRestore(CatalystCenterBase):
 
         if backup_config_list and isinstance(backup_config_list, list):
             backup_config = backup_config_list[0]
-            expected_server_type = backup_config.get("type")
+            expected_server_type = backup_config.get("server_type")
             nfs_details = backup_config.get("nfs_details", {})
             expected_server_ip = nfs_details.get("server_ip")
             expected_source_path = nfs_details.get("source_path")
@@ -1450,73 +1453,36 @@ class BackupRestore(CatalystCenterBase):
                 family="backup",
                 function="get_backup_configuration",
             )
-            self.log(
-                "Received API response from 'get_backup_configuration': {0}".format(
-                    str(response)
-                ),
-                "DEBUG",
+        except Exception as error:
+            self.fail_backup_storage_request(
+                error, "Unable to retrieve the current backup configuration from Catalyst Center."
             )
 
-            if not response or "response" not in response:
-                self.log(
-                    "Invalid or empty response for backup configurations: {0}".format(
-                        response
-                    ),
-                    "ERROR",
-                )
-                return (
-                    backup_configuration_exists,
-                    current_backup_configuration,
-                    matched_config,
-                )
+        # Catalyst Center can return the current configuration directly or in an envelope.
+        current_backup_configuration = (
+            response.get("response", response) if isinstance(response, dict) else response
+        )
+        if current_backup_configuration is None:
+            current_backup_configuration = {}
+        if not isinstance(current_backup_configuration, dict) or (
+            current_backup_configuration and not current_backup_configuration.get("type")
+        ):
+            self.msg = "Catalyst Center returned an invalid backup configuration response."
+            self.fail_and_exit(self.msg)
 
-            current_backup_configuration = response.get("response", {})
-            backup_configuration_exists = bool(current_backup_configuration)
+        backup_configuration_exists = bool(current_backup_configuration)
+        self.log(
+            "Backup configuration exists in system: {0}".format(backup_configuration_exists),
+            "DEBUG",
+        )
 
-            self.log(
-                "Backup configuration exists in system: {0}".format(
-                    backup_configuration_exists
-                ),
-                "DEBUG",
-            )
-
-            if expected_server_type and expected_server_type.upper() == "NFS":
-                self.log(
-                    "Validating NFS backup configuration against desired state", "DEBUG"
-                )
-
-                current_server = current_backup_configuration.get("server")
-                current_path = current_backup_configuration.get("sourcePath")
-
-                self.log(
-                    "Current NFS configuration - server: {0}, sourcePath: {1}".format(
-                        current_server, current_path
-                    ),
-                    "DEBUG",
-                )
-
-                if (
-                    current_server == expected_server_ip
-                    and current_path == expected_source_path
-                ):
-                    matched_config = current_backup_configuration
-                    self.log(
-                        "Backup configuration successfully matched with desired NFS settings",
-                        "DEBUG",
-                    )
-                else:
-                    self.log(
-                        "Backup configuration does not match desired NFS settings",
-                        "DEBUG",
-                    )
-
-        except Exception as e:
-            self.msg = "An error occurred while retrieving the backup configuration details: {0}".format(
-                e
-            )
-            self.set_operation_result(
-                "failed", False, self.msg, "ERROR"
-            ).check_return_status()
+        if (
+            backup_configuration_exists
+            and expected_server_type == "NFS"
+            and current_backup_configuration.get("server") == expected_server_ip
+            and current_backup_configuration.get("sourcePath") == expected_source_path
+        ):
+            matched_config = current_backup_configuration
 
         return backup_configuration_exists, current_backup_configuration, matched_config
 
@@ -1667,20 +1633,14 @@ class BackupRestore(CatalystCenterBase):
             "DEBUG",
         )
         have = {}
-        self.log(
-            "Fetching NFS server configurations for backup storage validation", "DEBUG"
-        )
-
-        current_nfs_configs = self.get_nfs_configuration_details()
-        have["current_nfs_configurations"] = current_nfs_configs
-        self.log(
-            "Retrieved {0} NFS configurations for backup infrastructure evaluation".format(
-                len(current_nfs_configs)
-            ),
-            "DEBUG",
-        )
-
         backup_configuration_details = self.want.get("backup_storage_configuration", [])
+        if (
+            self.want.get("nfs_configuration")
+            or not backup_configuration_details
+            or any(config["server_type"] == "NFS" for config in backup_configuration_details)
+        ):
+            self.log("Fetching NFS server configurations for backup storage validation", "DEBUG")
+            have["current_nfs_configurations"] = self.get_nfs_configuration_details()
 
         if backup_configuration_details:
             self.log(
@@ -2017,14 +1977,9 @@ class BackupRestore(CatalystCenterBase):
             with the current system state ('self.have').
 
             For each backup configuration provided:
-            - It validates that required 'server_ip' and 'source_path' under 'nfs_details' are present.
-            - If a backup configuration does not already exist, it initiates the creation using 'create_backup_configuration'.
-            - If it exists, it checks for the health of associated NFS nodes.
-                - If nodes are unhealthy, the operation is halted with an appropriate failure message.
-                - If healthy, it retrieves the mount path from the matched configuration.
-            - It then compares the current backup settings (server type, retention period, mount path) with the desired ones.
-                - If all match, the method exits without making changes.
-                - If any differ, a payload is constructed and the configuration is updated via the Catalyst Center API.
+            - For physical disk, discovers a mounted disk and creates or updates storage.
+            - For NFS, validates the server details and resolves the NFS mount path.
+            - Applies changes when the desired storage settings differ from the current ones.
 
             The method sets the operation result and logs all relevant details for debugging and auditability.
         """
@@ -2043,6 +1998,11 @@ class BackupRestore(CatalystCenterBase):
         )
 
         for config_index, backup_config_details in enumerate(expected_backup_configs):
+            if backup_config_details["server_type"] == "PHYSICAL_DISK":
+                self.configure_physical_disk_backup(backup_config_details)
+                continue
+
+            self.want.pop("expected_physical_disk_backup", None)
             nfs_details = backup_config_details.get("nfs_details", {})
             server_ip = nfs_details.get("server_ip")
             source_path = nfs_details.get("source_path")
@@ -2069,12 +2029,6 @@ class BackupRestore(CatalystCenterBase):
                 self.create_backup_configuration(backup_config_details)
                 continue
 
-            self.log(
-                "Required Backup configuration details: {0}".format(
-                    backup_config_details
-                ),
-                "DEBUG",
-            )
             self.log(
                 "Existing Backup configuration details: {0}".format(
                     backup_configuration.get("current_backup_configuration")
@@ -2278,7 +2232,7 @@ class BackupRestore(CatalystCenterBase):
                 )
                 self.already_exists_backup_config.append(source_path)
                 self.set_operation_result("success", False, self.msg, "INFO")
-                return self
+                continue
 
             payload = {
                 "mountPath": final_mount_path,
@@ -2294,46 +2248,164 @@ class BackupRestore(CatalystCenterBase):
                     "encryption_passphrase"
                 ]
 
-            self.log(
-                "Final payload for backup configuration: {0}".format(
-                    json.dumps(payload, indent=4)
-                ),
-                "DEBUG",
-            )
-
-        try:
-            response = self.catalystcenter._exec(
-                family="backup",
-                function="create_backup_configuration",
-                op_modifies=True,
-                params={"payload": payload},
-            )
-            self.log(
-                "Received API response from 'create_backup_configuration': {0}".format(
-                    response
-                ),
-                "DEBUG",
-            )
-            self.updated_backup_config.append(source_path)
-
-            if response or response is None:
-                self.msg = "Backup configuration updated successfully"
-                self.set_operation_result("success", True, self.msg, "INFO")
-                return self
-
-        except Exception as e:
-            self.msg = (
-                "An error occurred while updating backup configuration: {0}".format(e)
-            )
-            self.set_operation_result(
-                "failed", False, self.msg, "ERROR"
-            ).check_return_status()
+            self.apply_backup_storage_configuration(payload, source_path, updating=True)
 
         self.log(
             "Backup target configuration processing completed for enterprise data protection",
             "DEBUG",
         )
         return self
+
+    def configure_physical_disk_backup(self, backup_config_details):
+        """Create or update backup storage using a mounted physical disk."""
+        current_backup = self.have.get("current_backup_configuration", {})
+        retention = backup_config_details.get("data_retention_period")
+        if retention is None:
+            retention = current_backup.get("dataRetention")
+        if not isinstance(retention, int) or not 3 <= retention <= 60:
+            self.msg = "data_retention_period must be between 3 and 60 for physical-disk backups."
+            self.fail_and_exit(self.msg)
+
+        mount_path = self.get_physical_disk_mount_path(current_backup)
+        expected_config = {
+            "type": "PHYSICAL_DISK",
+            "mountPath": mount_path,
+            "dataRetention": retention,
+        }
+        self.want["expected_physical_disk_backup"] = expected_config
+
+        passphrase = backup_config_details.get("encryption_passphrase")
+        needs_passphrase = (
+            passphrase and current_backup.get("isEncryptionPassPhraseAvailable") is False
+        )
+        if not needs_passphrase and all(
+            current_backup.get(key) == value for key, value in expected_config.items()
+        ):
+            self.msg = "Physical-disk backup storage already uses the requested configuration."
+            self.already_exists_backup_config.append(mount_path)
+            return self.set_operation_result("success", False, self.msg, "INFO")
+
+        payload = dict(expected_config)
+        if passphrase:
+            payload["encryptionPassphrase"] = passphrase
+
+        return self.apply_backup_storage_configuration(
+            payload, mount_path, updating=bool(current_backup)
+        )
+
+    def get_physical_disk_mount_path(self, current_backup):
+        """Resolve a usable physical disk mount from the controller inventory."""
+        self.log("Retrieving available physical-disk backup storage", "INFO")
+        try:
+            response = self.catalystcenter._exec(
+                family="backup",
+                function="get_backup_storages",
+                params={"storage_type": "PHYSICAL_DISK"},
+            )
+        except Exception as error:
+            self.fail_backup_storage_request(
+                error,
+                "Unable to retrieve physical-disk backup storage from Catalyst Center.",
+                physical_disk=True,
+            )
+
+        disks = response.get("response") if isinstance(response, dict) else None
+        if not isinstance(disks, list):
+            self.msg = "Catalyst Center returned an invalid physical-disk backup storage response."
+            self.fail_and_exit(self.msg)
+
+        mount_paths = set()
+        for disk in disks:
+            mount_path = disk.get("mountPoint") if isinstance(disk, dict) else None
+            if isinstance(mount_path, str) and mount_path.startswith("/"):
+                mount_paths.add(mount_path)
+
+        if not mount_paths:
+            self.msg = "No usable physical-disk backup storage mount was found in Catalyst Center."
+            self.fail_and_exit(self.msg)
+
+        current_mount = current_backup.get("mountPath")
+        if (
+            current_backup.get("type") == "PHYSICAL_DISK"
+            and isinstance(current_mount, str)
+            and current_mount in mount_paths
+        ):
+            return current_mount
+
+        if len(mount_paths) > 1:
+            self.msg = (
+                "Multiple physical-disk backup storage mounts are available. "
+                "Select the backup disk in Catalyst Center before running this task."
+            )
+            self.fail_and_exit(self.msg)
+
+        return next(iter(mount_paths))
+
+    def fail_backup_storage_request(self, error, message, physical_disk=False):
+        """Report the operation and HTTP status without exposing controller response details."""
+        if physical_disk:
+            error_message = str(error).lower()
+            if "not supported" in error_message or "unsupported" in error_message:
+                message = (
+                    "Physical-disk backup storage is unsupported on this "
+                    "Catalyst Center deployment."
+                )
+
+        # The SDK wrapper can raise a new exception while handling the API error.
+        for api_error in (error, error.__cause__, error.__context__):
+            status_code = getattr(getattr(api_error, "response", None), "status_code", None)
+            if isinstance(status_code, int) and 400 <= status_code < 600:
+                message += " Catalyst Center returned HTTP {0}.".format(status_code)
+                break
+
+        self.msg = message + " Check backup API access and the Catalyst Center logs for details."
+        self.fail_and_exit(self.msg)
+
+    def apply_backup_storage_configuration(self, payload, target, updating):
+        """Submit a backup storage configuration and record the successful change."""
+        action = "update" if updating else "create"
+        self.log(
+            "Submitting backup storage {0} for mount '{1}'".format(action, payload["mountPath"]),
+            "INFO",
+        )
+        try:
+            self.catalystcenter._exec(
+                family="backup",
+                function="create_backup_configuration",
+                op_modifies=True,
+                params={"payload": payload},
+            )
+        except Exception as error:
+            physical_disk = payload["type"] == "PHYSICAL_DISK"
+            storage_type = "physical-disk" if physical_disk else "NFS"
+            self.fail_backup_storage_request(
+                error,
+                "An error occurred while {0} {1} backup configuration.".format(
+                    "updating" if updating else "creating", storage_type
+                ),
+                physical_disk=physical_disk,
+            )
+
+        if updating:
+            self.updated_backup_config.append(target)
+            self.msg = "Backup configuration updated successfully"
+        else:
+            self.created_backup_config.append(target)
+            self.msg = "Backup configuration created successfully"
+
+        current_backup = self.have.get("current_backup_configuration", {})
+        passphrase_available = current_backup.get("isEncryptionPassPhraseAvailable")
+        updated_backup = {
+            field: payload[field] for field in ("type", "mountPath", "dataRetention")
+        }
+        if payload.get("encryptionPassphrase"):
+            updated_backup["isEncryptionPassPhraseAvailable"] = True
+        elif passphrase_available is not None or not updating:
+            updated_backup["isEncryptionPassPhraseAvailable"] = bool(passphrase_available)
+
+        self.have["current_backup_configuration"] = updated_backup
+        self.have["backup_configuration_exists"] = True
+        return self.set_operation_result("success", True, self.msg, "INFO")
 
     def get_diff_backup(self):
         """
@@ -2478,7 +2550,7 @@ class BackupRestore(CatalystCenterBase):
 
     def create_backup_configuration(self, backup_config_details):
         """
-        Validates and creates a backup configuration in Cisco Catalyst Center.
+        Validates and creates an NFS backup configuration in Cisco Catalyst Center.
 
         Args:
             backup_config_details (dict): Dictionary containing the backup configuration parameters.
@@ -2635,64 +2707,7 @@ class BackupRestore(CatalystCenterBase):
             "mountPath": mount_path,
             "dataRetention": data_retention_period,
         }
-
-        optional_fields = [("encryption_passphrase", "encryptionPassphrase")]
-        self.log("Adding optional fields to backup configuration payload", "DEBUG")
-        for field, key in optional_fields:
-            value = backup_config_details.get(field)
-            if value is not None:
-                payload[key] = value
-                self.log(
-                    "Added optional field: {0} with value: {1}".format(
-                        key, payload[key]
-                    ),
-                    "DEBUG",
-                )
-
-        self.log(
-            "Generated payload for create backup configuration: {0}".format(
-                json.dumps(payload, indent=4)
-            ),
-            "DEBUG",
-        )
-
-        try:
-            response = self.catalystcenter._exec(
-                family="backup",
-                function="create_backup_configuration",
-                op_modifies=True,
-                params={"payload": payload},
-            )
-            self.log(
-                "Received API response from 'create_backup_configuration': {0}".format(
-                    response
-                ),
-                "DEBUG",
-            )
-            self.created_backup_config.append(source_path)
-
-            if response or response is None:
-                self.msg = "Backup configuration created successfully for {0}".format(
-                    server_ip
-                )
-                self.set_operation_result("success", True, self.msg, "INFO")
-                return self
-
-        except Exception as e:
-            self.msg = (
-                "An error occurred while creating backup configuration: {0}".format(e)
-            )
-            self.set_operation_result(
-                "failed", False, self.msg, "ERROR"
-            ).check_return_status()
-
-        self.log(
-            "Completed backup configuration creation for server_ip={0}, source_path={1}".format(
-                server_ip, source_path
-            ),
-            "INFO",
-        )
-        return self
+        return self.apply_backup_storage_configuration(payload, source_path, updating=False)
 
     def create_nfs_configuration(self, nfs_config_details):
         """
@@ -3638,8 +3653,6 @@ class BackupRestore(CatalystCenterBase):
         if self.want.get("nfs_configuration"):
             self.log("Verifying NFS configuration creation/update results", "DEBUG")
             self.get_have()
-            self.log("Current State (have): {0}".format(str(self.have)), "INFO")
-            self.log("Desired State (want): {0}".format(str(self.want)), "INFO")
 
             nfs_configuration_exists = self.have.get("nfs_configuration_exists")
             desired_config = self.want.get("nfs_configuration", [])[0]
@@ -3665,8 +3678,6 @@ class BackupRestore(CatalystCenterBase):
         if self.want.get("backup"):
             self.log("Verifying backup creation results", "DEBUG")
             self.get_have()
-            self.log("Current State (have): {0}".format(str(self.have)), "INFO")
-            self.log("Desired State (want): {0}".format(str(self.want)), "INFO")
 
             backup_exists = self.have.get("backup_exists")
             backup = self.want.get("backup", [])[0]
@@ -3689,11 +3700,22 @@ class BackupRestore(CatalystCenterBase):
                     )
                 )
 
-        if self.want.get("backup_storage_configuration"):
+        expected_physical_config = self.want.get("expected_physical_disk_backup")
+        if expected_physical_config:
+            self.log("Verifying physical-disk backup storage configuration", "DEBUG")
+            backup_exists, current_backup, _matched_backup = self.get_backup_configuration()
+            if not backup_exists or any(
+                current_backup.get(key) != value for key, value in expected_physical_config.items()
+            ):
+                self.msg = (
+                    "Physical-disk backup storage does not match the requested configuration."
+                )
+                self.fail_and_exit(self.msg)
+
+            self.log("Verified physical-disk backup storage configuration", "INFO")
+        elif self.want.get("backup_storage_configuration"):
             self.log("Verifying backup configuration creation/update results", "DEBUG")
             self.get_have()
-            self.log("Current State (have): {0}".format(str(self.have)), "INFO")
-            self.log("Desired State (want): {0}".format(str(self.want)), "INFO")
 
             backup_config_exists = self.have.get("backup_configuration_exists")
             backup_config = self.want.get("backup_storage_configuration", [])[0]

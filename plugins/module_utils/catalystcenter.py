@@ -888,11 +888,13 @@ class CatalystCenterBase:
 
         return api_response, device_ids
 
-    def get_device_details_from_site(self, site_name, site_id=None):
+    def get_device_details_from_site(self, site_name, site_id=None, device_ids=None):
         """
         Retrieves device details for all devices within a specified site.
         Args:
-            site_id (str): The ID of the site from which to retrieve device details.
+            site_name (str): The hierarchical name of the site.
+            site_id (str or None): The ID of the site from which to retrieve device details.
+            device_ids (set or None): Limit detail lookups to these assigned device IDs.
         Returns:
             list: A list of device details retrieved from the specified site.
         Raises:
@@ -930,7 +932,7 @@ class CatalystCenterBase:
             )
 
         # Retrieve device IDs from the specified site
-        api_response, device_ids = self.get_device_ids_from_site(site_name, site_id)
+        api_response, assigned_device_ids = self.get_device_ids_from_site(site_name, site_id)
         if not api_response:
             self.log(
                 "No response received from API call 'get_device_ids_from_site' for site ID: {0}, site name: {1}".format(
@@ -942,13 +944,16 @@ class CatalystCenterBase:
 
         self.log(
             "Device IDs retrieved from site '{0}': {1}".format(
-                site_id, str(device_ids)
+                site_id, str(assigned_device_ids)
             ),
             "DEBUG",
         )
 
         # Iterate through each device ID to retrieve its details
-        for device_id in device_ids:
+        for device_id in assigned_device_ids:
+            if device_ids is not None and device_id not in device_ids:
+                continue
+
             self.log(
                 "Initiating retrieval of device details for device ID: '{0}'.".format(
                     device_id
@@ -977,11 +982,15 @@ class CatalystCenterBase:
 
         return device_details_list
 
-    def get_reachable_devices_from_site(self, site_name):
+    def get_reachable_devices_from_site(
+        self, site_name, include_descendants=False, device_ids=None
+    ):
         """
         Retrieves a mapping of management IP addresses to instance IDs for reachable devices from a specified site.
         Args:
-            site_id (str): The ID of the site from which to retrieve device details.
+            site_name (str): The hierarchical name of the site.
+            include_descendants (bool): Also look up devices assigned to descendant sites.
+            device_ids (set or None): Limit detail lookups to these assigned device IDs.
         Returns:
             tuple: A tuple containing:
                 - dict: A mapping of management IP addresses to instance IDs for reachable devices.
@@ -1004,8 +1013,23 @@ class CatalystCenterBase:
             "INFO",
         )
 
-        # Retrieve the list of device details from the specified site
-        device_details_list = self.get_device_details_from_site(site_name, site_id)
+        sites = {site_id: site_name}
+        if include_descendants:
+            site_prefix = site_name + "/"
+            descendants = self.get_site(site_prefix + ".*")
+            for site in (descendants or {}).get("response", []):
+                child_name = site.get("nameHierarchy")
+                child_id = site.get("id")
+                if child_id and isinstance(child_name, str) and child_name.startswith(site_prefix):
+                    sites[child_id] = child_name
+
+        device_details_list = []
+        for assigned_site_id, assigned_site_name in sites.items():
+            device_details_list.extend(
+                self.get_device_details_from_site(
+                    assigned_site_name, assigned_site_id, device_ids=device_ids
+                )
+            )
         self.log(
             "Device details retrieved for site ID: '{0}': {1}".format(
                 site_id, device_details_list
