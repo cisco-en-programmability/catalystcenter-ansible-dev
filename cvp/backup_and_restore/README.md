@@ -99,7 +99,12 @@ backup_and_restore/
 | data_retention_period | integer | Yes | - | Retention (3-60 number of backups to retain) |
 | encryption_passphrase | string | Yes | - | Backup encryption passphrase |
 
+\* *Physical-disk backup requires a mounted disk on a supported single-node virtual appliance. The workflow uses the current physical mount when it is available, or the only available physical mount.*
+
 \*\* *Required when server_type is NFS*
+
+For passphrase-only rotation, use **Update Passphrase** in Catalyst Center.
+The module cannot compare a supplied passphrase with the configured value.
 
 ### Backup Operations
 
