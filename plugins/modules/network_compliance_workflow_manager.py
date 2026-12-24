@@ -94,6 +94,7 @@ options:
           Adjusting this parameter allows for a balance
           between throughput and resource utilization,
           ensuring smooth and effective compliance management.
+          The minimum batch size is 1.
           Note - Having a higher value for run_compliance_batch_size
           may cause errors due to the increased load
           on the system.
@@ -400,7 +401,7 @@ class NetworkCompliance(CatalystCenterBase):
     def validate_input(self):
         """
         Validate the fields provided in the playbook against a predefined specification
-        to ensure they adhere to the expected structure and data types.
+        and check the minimum compliance batch size for every config entry.
         Args:
             state (optional): A state parameter that can be used to customize validation
                               based on different conditions.
@@ -447,6 +448,16 @@ class NetworkCompliance(CatalystCenterBase):
             self.log(self.msg, "ERROR")
             self.status = "failed"
             return self
+
+        # The shared integer validator checks ranges only when a maximum is set.
+        for config_index, config in enumerate(valid_temp, start=1):
+            batch_size = config["run_compliance_batch_size"]
+            if batch_size < 1:
+                self.msg = (
+                    "run_compliance_batch_size must be at least 1. "
+                    "Config entry {0} has value {1}.".format(config_index, batch_size)
+                )
+                return self.set_operation_result("failed", False, self.msg, "ERROR")
 
         self.validated_config = valid_temp
 

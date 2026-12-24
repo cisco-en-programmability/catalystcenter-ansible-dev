@@ -16,7 +16,7 @@
 from __future__ import absolute_import, division, print_function
 
 __metaclass__ = type
-from unittest.mock import patch
+from unittest.mock import call, patch
 from ansible_collections.cisco.catalystcenter.plugins.modules import (
     network_compliance_workflow_manager,
 )
@@ -301,3 +301,89 @@ class TestNetworkCompliance(TestCatalystModule):
             "Sync Device Configuration Succeeded for following device(s)",
             result.get("msg"),
         )
+
+    def test_rejects_nonpositive_compliance_batch_size_before_processing(self):
+        valid_config = dict(
+            ip_address_list=["192.0.2.10"],
+            run_compliance=True,
+            run_compliance_categories=["RUNNING_CONFIG"],
+            sync_device_config=False,
+            run_compliance_batch_size=1,
+        )
+        for invalid_batch_size in (0, -1):
+            with self.subTest(batch_size=invalid_batch_size):
+                self.run_catalystcenter_init.side_effect = [None]
+                invalid_config = dict(valid_config, run_compliance_batch_size=invalid_batch_size)
+                set_module_args(
+                    dict(
+                        catalystcenter_host="192.0.2.100",
+                        catalystcenter_username="<username>",
+                        catalystcenter_password="<password>",
+                        catalystcenter_version="2.3.7.9",
+                        config=[valid_config, invalid_config],
+                    )
+                )
+                self.run_catalystcenter_exec.reset_mock()
+
+                result = self.execute_module(failed=True)
+
+                self.run_catalystcenter_exec.assert_not_called()
+                self.assertIn("run_compliance_batch_size must be at least 1", result["msg"])
+                self.assertFalse(result.get("changed", False))
+
+    def test_run_compliance_at_minimum_and_default_batch_sizes(self):
+        device_response = self.test_data["response_get_device_list"]
+        device = device_response["response"][0]
+        workflow = self.module.NetworkCompliance
+        expected_write = call(
+            family="compliance",
+            function="run_compliance",
+            op_modifies=True,
+            params=dict(
+                deviceUuids=[device["id"]],
+                triggerFull=False,
+                categories=["RUNNING_CONFIG"],
+            ),
+        )
+        batch_size_cases = [({"run_compliance_batch_size": 1}, 1), ({}, 100)]
+        for batch_options, expected_batch_size in batch_size_cases:
+            with self.subTest(batch_options=batch_options):
+                self.run_catalystcenter_init.side_effect = [None]
+                self.run_catalystcenter_exec.reset_mock()
+                self.run_catalystcenter_exec.side_effect = [
+                    device_response,
+                    self.test_data["response_compliance_details_of_device"],
+                    self.test_data["response_get_task_id_success"],
+                    self.test_data["response_get_task_status_by_id"],
+                    self.test_data["response_get_compliance_details_of_device_2"],
+                ]
+                config = dict(
+                    ip_address_list=[device["managementIpAddress"]],
+                    run_compliance=True,
+                    run_compliance_categories=["RUNNING_CONFIG"],
+                    sync_device_config=False,
+                    **batch_options,
+                )
+                set_module_args(
+                    dict(
+                        catalystcenter_host="192.0.2.100",
+                        catalystcenter_username="<username>",
+                        catalystcenter_password="<password>",
+                        catalystcenter_version="2.3.7.9",
+                        config=[config],
+                    )
+                )
+
+                with patch.object(
+                    workflow, "run_compliance", autospec=True, side_effect=workflow.run_compliance
+                ) as run_compliance:
+                    result = self.execute_module(changed=True)
+
+                self.assertEqual(result["status"], "success")
+                self.assertEqual(run_compliance.call_args.kwargs["batch_size"], expected_batch_size)
+                write_calls = [
+                    api_call
+                    for api_call in self.run_catalystcenter_exec.call_args_list
+                    if api_call.kwargs.get("op_modifies")
+                ]
+                self.assertEqual(write_calls, [expected_write])
