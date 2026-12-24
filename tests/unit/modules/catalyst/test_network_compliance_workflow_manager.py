@@ -387,3 +387,114 @@ class TestNetworkCompliance(TestCatalystModule):
                     if api_call.kwargs.get("op_modifies")
                 ]
                 self.assertEqual(write_calls, [expected_write])
+
+    def _configure_combined_selectors(self, requested_ips, child_site_ips, unreachable_ips=()):
+        site_name = "Global/USA/New York"
+        site_id = "00000000-0000-4000-8000-000000000100"
+        child_site_id = "00000000-0000-4000-8000-000000000101"
+        child_site_name = f"{site_name}/NY_BLD1"
+        sites_by_query = {
+            site_name: [{"id": site_id, "nameHierarchy": site_name, "type": "area"}],
+            f"{site_name}/.*": [
+                {"id": child_site_id, "nameHierarchy": child_site_name, "type": "building"}
+            ],
+        }
+        assigned_ips_by_site = {site_id: [], child_site_id: child_site_ips}
+        devices_by_ip = {}
+        for idx, ip in enumerate(dict.fromkeys(requested_ips + child_site_ips), start=1):
+            device_id = f"00000000-0000-4000-8000-{idx:012d}"
+            devices_by_ip[ip] = {
+                "managementIpAddress": ip,
+                "id": device_id,
+                "instanceUuid": device_id,
+                "family": "Switches and Hubs",
+                "reachabilityStatus": "Unreachable" if ip in unreachable_ips else "Reachable",
+                "collectionStatus": "Managed",
+            }
+        devices_by_id = {device["id"]: device for device in devices_by_ip.values()}
+
+        def mock_sdk(*, function, params, **kwargs):
+            if function == "get_device_list":
+                return {"response": [devices_by_ip[ip] for ip in params["management_ip_address"]]}
+            if function == "get_sites":
+                return {"response": sites_by_query[params["name_hierarchy"]]}
+            if function == "get_site_assigned_network_devices":
+                site_ips = assigned_ips_by_site[params["site_id"]]
+                return {"response": [{"deviceId": devices_by_ip[ip]["id"]} for ip in site_ips]}
+            if function == "get_device_by_id":
+                return {"response": devices_by_id[params["id"]]}
+            if function == "compliance_details_of_device":
+                return {"response": [{
+                    "deviceUuid": params["device_uuid"],
+                    "complianceType": "RUNNING_CONFIG",
+                    "status": "COMPLIANT",
+                }]}
+            if function == "run_compliance":
+                return self.test_data["response_get_task_id_success"]
+            if function == "get_tasks_by_id":
+                return self.test_data["response_get_task_status_by_id"]
+            self.fail(f"Unexpected Catalyst Center API call {function}")
+
+        self.run_catalystcenter_init.side_effect = [None]
+        self.run_catalystcenter_exec.reset_mock()
+        self.run_catalystcenter_exec.side_effect = mock_sdk
+        set_module_args(
+            dict(
+                catalystcenter_host="192.0.2.100",
+                catalystcenter_username="<username>",
+                catalystcenter_password="<password>",
+                catalystcenter_version="2.3.7.9",
+                config=[dict(
+                    ip_address_list=requested_ips,
+                    site_name=site_name,
+                    run_compliance=True,
+                    run_compliance_categories=["RUNNING_CONFIG"],
+                    sync_device_config=False,
+                )],
+            )
+        )
+        return devices_by_ip
+
+    def test_audits_only_listed_devices_in_a_child_site(self):
+        matching_ip = "192.0.2.4"
+        unreachable_ip = "192.0.2.6"
+        devices_by_ip = self._configure_combined_selectors(
+            [matching_ip, "192.0.2.1"],
+            [matching_ip, "192.0.2.5", unreachable_ip],
+            unreachable_ips=[unreachable_ip],
+        )
+
+        result = self.execute_module(changed=True)
+
+        writes = [
+            api_call for api_call in self.run_catalystcenter_exec.call_args_list
+            if api_call.kwargs.get("op_modifies")
+        ]
+        self.assertEqual(writes, [call(
+            family="compliance",
+            function="run_compliance",
+            op_modifies=True,
+            params=dict(
+                deviceUuids=[devices_by_ip[matching_ip]["id"]],
+                triggerFull=False,
+                categories=["RUNNING_CONFIG"],
+            ),
+        )])
+        summary = result["msg"]["Run Compliance Check Succeeded for following device(s)"]
+        self.assertEqual(summary["Total Devices Checked"], 1)
+        self.assertEqual(list(result["response"]), [matching_ip])
+        self.assertNotIn("Run Compliance Check Skipped for following device(s)", result["msg"])
+
+    def test_disjoint_or_empty_site_lookup_does_not_run_compliance(self):
+        for child_site_ips in (["192.0.2.4"], []):
+            with self.subTest(child_site_ips=child_site_ips):
+                self._configure_combined_selectors(["192.0.2.1"], child_site_ips)
+
+                result = self.execute_module(failed=True)
+
+                self.assertIn("No eligible devices match both", result["msg"])
+                self.assertFalse(result.get("changed", False))
+                self.assertFalse(any(
+                    api_call.kwargs.get("family") == "compliance"
+                    for api_call in self.run_catalystcenter_exec.call_args_list
+                ))

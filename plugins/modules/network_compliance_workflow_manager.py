@@ -50,9 +50,9 @@ options:
           device configurations. Either "ip_address_list"
           or "site_name" is required for module to execute.
           If both "site_name" and "ip_address_list"
-          are provided, operations are performed on
-          devices that are present in both the "ip_address_list"
-          and the specified site. (e.g. ["204.1.2.2",
+          are provided, a device must have a listed IP
+          address and be assigned to the specified site
+          or one of its descendant sites. (e.g. ["204.1.2.2",
           "204.1.2.5", "204.1.2.4"])
         type: list
         elements: str
@@ -64,10 +64,10 @@ options:
           the complete hierarchical path of the site.
           Either "site_name" or "ip_address_list" is
           required for module to execute. If both "site_name"
-          and "ip_address_list" are provided, operations
-          are performed on devices that are present
-          in both the "ip_address_list" and the specified
-          site. (e.g. "Global/USA/San Francisco/Building_2/floor_1")
+          and "ip_address_list" are provided, a device must
+          have a listed IP address and be assigned to the
+          specified site or one of its descendant sites.
+          (e.g. "Global/USA/San Francisco/Building_2/floor_1")
         type: str
       run_compliance:
         description: Determines if a full compliance
@@ -985,17 +985,17 @@ class NetworkCompliance(CatalystCenterBase):
         return mgmt_ip_to_instance_id_map
 
     def get_device_id_list(self, ip_address_list, site_name):
-        """
-        Get the list of unique device IDs for a specified list of management IP addresses or devices associated with a site
-        in Cisco Catalyst Center.
+        """Retrieve eligible devices matching the supplied IP and site selectors.
+
+        When both selectors are provided, each device must match the IP list
+        and belong to the specified site or a descendant of that site.
+
         Args:
-            ip_address_list (list): The management IP addresses of devices for which you want to retrieve the device IDs.
-            site_name (str): The name of the site for which you want to retrieve the device IDs.
+            ip_address_list (list or None): Management IP addresses to match.
+            site_name (str or None): Hierarchical site name to match.
+
         Returns:
-            dict: A dictionary mapping management IP addresses to device IDs for the specified devices.
-        Description:
-            This method queries Cisco Catalyst Center to retrieve the unique device IDs associated with devices having the
-            specified IP addresses or belonging to the specified site.
+            dict: Management IP addresses mapped to IDs for the matching devices.
         """
         self.log(
             "Entering get_device_id_list with args: ip_address_list={0}, site_name={1}".format(
@@ -1068,22 +1068,46 @@ class NetworkCompliance(CatalystCenterBase):
 
             self.log("Completed retrieval of device IDs.", "DEBUG")
 
-        # Check if both site name and IP address list are provided
         if site_name:
             self.log("Retrieving device IDs for site: {0}".format(site_name), "DEBUG")
-            site_mgmt_ip_to_instance_id_map, skipped_devices_list = (
-                self.get_reachable_devices_from_site(site_name)
+            candidate_device_ids = (
+                set(mgmt_ip_to_instance_id_map.values()) if ip_address_list else None
             )
+            site_mgmt_ip_to_instance_id_map, skipped_devices_list = (
+                self.get_reachable_devices_from_site(
+                    site_name,
+                    include_descendants=bool(ip_address_list),
+                    device_ids=candidate_device_ids,
+                )
+            )
+            if ip_address_list:
+                mgmt_ip_to_instance_id_map = {
+                    ip_address: site_mgmt_ip_to_instance_id_map[ip_address]
+                    for ip_address in mgmt_ip_to_instance_id_map
+                    if ip_address in site_mgmt_ip_to_instance_id_map
+                }
+                requested_ips = set(ip_address_list)
+                skipped_devices_list = [
+                    ip_address for ip_address in skipped_devices_list
+                    if ip_address in requested_ips
+                ]
+            else:
+                mgmt_ip_to_instance_id_map = site_mgmt_ip_to_instance_id_map
+
             self.skipped_run_compliance_devices_list.extend(skipped_devices_list)
             self.skipped_sync_device_configs_list.extend(skipped_devices_list)
-            mgmt_ip_to_instance_id_map.update(site_mgmt_ip_to_instance_id_map)
 
         if not mgmt_ip_to_instance_id_map:
-            # Log an error message if mgmt_ip_to_instance_id_map is empty
-            self.msg = (
-                "No device UUIDs were fetched for network compliance operations with the provided IP address(es): {0} "
-                "or site name: {1}. This could be due to Unreachable devices or access points (APs)."
-            ).format(ip_address_list, site_name)
+            if ip_address_list and site_name:
+                self.msg = (
+                    "No eligible devices match both the IP address list and site '{0}'."
+                ).format(site_name)
+            else:
+                self.msg = (
+                    "No device UUIDs were fetched for network compliance operations "
+                    "with the provided IP address(es): {0} or site name: {1}. "
+                    "This could be due to Unreachable devices or access points (APs)."
+                ).format(ip_address_list, site_name)
             self.fail_and_exit(self.msg)
 
         return mgmt_ip_to_instance_id_map
