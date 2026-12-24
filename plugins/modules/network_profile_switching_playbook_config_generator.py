@@ -966,15 +966,10 @@ class NetworkProfileSwitchingPlaybookGenerator(
                         ),
                         "WARNING",
                     )
-            else:
+            elif templates == []:
                 self.log(
-                    "No Day-N CLI templates found for switch profile {0}/{1}: '{2}'. The "
-                    "profile has no associated CLI templates configured in Catalyst Center "
-                    "for Day-N automation. This is not an error - profiles without templates "
-                    "are valid and will be processed without template assignments.".format(
-                        profile_index, len(profile_names), each_profile
-                    ),
-                    "WARNING",
+                    "No Day-N CLI templates found for switch profile '{0}'.".format(each_profile),
+                    "INFO",
                 )
 
             # Retrieve assigned site list for the profile
@@ -1041,15 +1036,10 @@ class NetworkProfileSwitchingPlaybookGenerator(
                         ),
                         "WARNING",
                     )
-            else:
+            elif site_list == []:
                 self.log(
-                    "No assigned sites found for switch profile {0}/{1}: '{2}'. The profile "
-                    "is not currently associated with any sites in Catalyst Center site "
-                    "hierarchy. This is not an error - profiles can exist without site "
-                    "assignments and will be processed without site associations.".format(
-                        profile_index, len(profile_names), each_profile
-                    ),
-                    "WARNING",
+                    "No assigned sites found for switch profile '{0}'.".format(each_profile),
+                    "INFO",
                 )
 
             # Increment processed counter

@@ -393,58 +393,43 @@ class NetworkProfileFunctions(CatalystCenterBase):
             return None
 
     def get_templates_for_profile(self, profile_id):
-        """
-        Get the CLI template for the specific profile id
-        Parameters:
-            self (object): An instance of a class used for interacting with Cisco Catalyst Center.
-            profile_id (str): A string containing profile id to fetch template assigned to
-                the profile.
+        """Retrieve the CLI templates attached to a network profile.
+
+        Args:
+            profile_id (str): ID of the network profile.
 
         Returns:
-            list: A list of dict contains network template ids and names.
-
-        Description:
-            This function is used to get cli template for the specific profile id
+            list or None: Template dictionaries, an empty list when there are
+                no attachments, or None for an invalid response.
         """
         self.log(
             "Fetching CLI templates for profile ID: {0}".format(profile_id), "INFO"
         )
-        param = {"profile_id": profile_id}
+        response = self.execute_get_request(
+            "network_settings",
+            "retrieve_cli_templates_attached_to_a_network_profile",
+            {"profile_id": profile_id},
+            allow_empty_list=True,
+        )
+        templates = response.get("response") if isinstance(response, dict) else None
 
-        try:
-            response = self.execute_get_request(
-                "network_settings",
-                "retrieve_cli_templates_attached_to_a_network_profile",
-                param,
-            )
+        if not isinstance(templates, list) or any(
+            not isinstance(template, dict) for template in templates
+        ):
             self.log(
-                "Response from retrieve_cli_templates_attached_to_a_network_profile "
-                + "API: {0}".format(self.pprint(response)),
-                "DEBUG",
+                "Invalid CLI template response for profile ID '{0}'. "
+                "Expected a list of objects in the 'response' field.".format(profile_id),
+                "ERROR",
             )
-
-            templates = response.get("response")
-            if not templates or not isinstance(templates, list):
-                self.log(
-                    "Invalid or missing template response, expected list but got {0}".format(
-                        type(templates).__name__
-                    ),
-                    "ERROR",
-                )
-                return None
-
-            self.log(
-                "CLI templates retrieved: {0}".format(self.pprint(templates)), "INFO"
-            )
-            return templates
-
-        except Exception as e:
-            self.msg = (
-                "Error on retrieving templates for profile: Unable to retrieve the templates "
-                + "for profile '{0}'".format(profile_id)
-            )
-            self.log(self.msg + str(e), "ERROR")
             return None
+
+        self.log(
+            "Retrieved {0} CLI template(s) for profile ID '{1}'.".format(
+                len(templates), profile_id
+            ),
+            "INFO",
+        )
+        return templates
 
     def attach_networkprofile_cli_template(
         self, profile_name, profile_id, template_name, template_id
@@ -632,21 +617,15 @@ class NetworkProfileFunctions(CatalystCenterBase):
         return template_response
 
     def get_site_lists_for_profile(self, profile_name, profile_id):
-        """
-        Retrieves the list of site IDs assigned to a specific network profile.
+        """Retrieve the sites assigned to a network profile.
 
-        Parameters:
-            self (object): An instance of a class used for interacting with Cisco Catalyst Center.
+        Args:
             profile_name (str): Name of the network profile.
-            profile_id (str): A string containing profile id to fetch Sites assigned to
-                the profile.
+            profile_id (str): ID of the network profile.
 
         Returns:
-            list: A list of dictionaries containing site IDs assigned to the profile,
-            or None if the request fails.
-
-        Description:
-            This function is used to get site id list for the specific profile id
+            list or None: Site dictionaries, an empty list when there are no
+                assignments, or None for an invalid response.
         """
         self.log(
             "Fetching site list for profile {0} ID: {1}".format(
@@ -654,38 +633,29 @@ class NetworkProfileFunctions(CatalystCenterBase):
             ),
             "INFO",
         )
-        param = {"profile_id": profile_id}
         func_name = "retrieves_the_list_of_sites_that_the_given_network_profile_for_sites_is_assigned_to"
+        response = self.execute_get_request(
+            "site_design", func_name, {"profile_id": profile_id}, allow_empty_list=True
+        )
+        site_list = response.get("response") if isinstance(response, dict) else None
 
-        try:
-            response = self.execute_get_request("site_design", func_name, param)
+        if not isinstance(site_list, list) or any(
+            not isinstance(site, dict) for site in site_list
+        ):
             self.log(
-                "Response from get site lists for profile API: {0}".format(
-                    self.pprint(response)
-                ),
-                "DEBUG",
+                "Invalid site assignment response for profile '{0}'. "
+                "Expected a list of objects in the 'response' field.".format(profile_name),
+                "ERROR",
             )
-
-            if not response:
-                self.log(
-                    "Invalid or missing Site list response, expected list but got {0}".format(
-                        type(response).__name__
-                    ),
-                    "ERROR",
-                )
-                return None
-
-            site_list = response.get("response")
-            self.log("Retrieved site list: {0}".format(self.pprint(site_list)), "DEBUG")
-            return site_list
-
-        except Exception as e:
-            msg = "Error retrieving site list for profile '{0}': {1}".format(
-                profile_name, profile_id
-            )
-            self.log(msg + str(e), "ERROR")
-            self.set_operation_result("failed", False, msg, "INFO")
             return None
+
+        self.log(
+            "Retrieved {0} site assignment(s) for profile '{1}'.".format(
+                len(site_list), profile_name
+            ),
+            "INFO",
+        )
+        return site_list
 
     def compare_config_with_sites_templates(self, each_config, data_list, config_type):
         """

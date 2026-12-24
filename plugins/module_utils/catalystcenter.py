@@ -2733,13 +2733,16 @@ class CatalystCenterBase:
 
         return False
 
-    def execute_get_request(self, api_family, api_function, api_parameters):
+    def execute_get_request(
+        self, api_family, api_function, api_parameters, allow_empty_list=False
+    ):
         """
         Makes a GET API call to the specified function within a given family and returns the response.
         Args:
             api_family (str): The family of the API to call.
             api_function (str): The specific function of the API to call.
             api_parameters (dict): Parameters to pass to the API call.
+            allow_empty_list (bool): Preserve a response envelope containing an empty list.
         Returns:
             dict or None: The response from the API call if successful, otherwise None.
         Logs detailed information about the API call, including responses and errors.
@@ -2781,11 +2784,12 @@ class CatalystCenterBase:
                 )
                 return None
 
-            # Check if the 'response' key is present and empty
+            # Some list endpoints use an empty list to report a successful lookup.
             if (
                 isinstance(response, dict)
                 and "response" in response
                 and not response["response"]
+                and not (allow_empty_list and isinstance(response["response"], list))
             ):
                 self.log(
                     "Empty 'response' key in the API response from GET API call to Function: '{0}' from Family: '{1}'.".format(

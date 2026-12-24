@@ -119,24 +119,26 @@ class TestCatalystCenterSwitchWorkflow(TestCatalystModule):
                 ),
             ]
         elif "unassign_site_template" in self._testMethodName:
+            no_attachments = {"response": [], "version": "1.0"}
             self.run_catalystcenter_exec.side_effect = [
                 self.test_data.get("get_network_profile"),
                 self.test_data.get("get_templates_details"),
                 self.test_data.get("get_site_response1"),
-                self.test_data.get("get_site_response1"),
+                self.test_data.get("get_child_site_with_empty_response"),
                 self.test_data.get("get_templates_for_profile_delete"),
                 self.test_data.get("get_site_for_profile_delete"),
                 self.test_data.get("unassign_site_for_delete"),
                 self.test_data.get("unassign_site_task_detail_response"),
-                self.test_data.get("unassign_site_task_progress"),
+                {"response": self.test_data["unassign_site_task_progress"]},
                 self.test_data.get("unassign_site_for_delete"),
                 self.test_data.get("unassign_site_task_detail_response"),
-                self.test_data.get("unassign_template_task_progress"),
+                {"response": {"progress": "Template successfully detached from the profile"}},
                 self.test_data.get("get_network_profile"),
                 self.test_data.get("get_templates_details"),
                 self.test_data.get("get_site_response1"),
                 self.test_data.get("get_child_site_with_empty_response"),
-                self.test_data.get("get_child_site_with_empty_response"),
+                no_attachments,
+                no_attachments,
             ]
         elif "creation_switch_success_site" in self._testMethodName:
             self.run_catalystcenter_exec.side_effect = [
@@ -283,7 +285,8 @@ class TestCatalystCenterSwitchWorkflow(TestCatalystModule):
                 config=self.playbook_config_unasssign,
             )
         )
-        result = self.execute_module(changed=False, failed=True)
+        result = self.execute_module(changed=True, failed=False)
+        self.assertEqual(result["status"], "success")
         self.maxDiff = None
         self.assertEqual(
             result.get("msg"),
